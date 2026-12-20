@@ -2077,13 +2077,7 @@ void Editor::recognizeNextRegion() {
                     QString text = result.text().trimmed().left(500);
                     if (!text.isEmpty() && text.back().isHighSurrogate()) text.chop(1);
                     if (result.ok && !text.isEmpty()) {
-#ifdef Q_OS_WIN
                         const QString engine = "windows-ocr";
-#elif defined(Q_OS_APPLE)
-                        const QString engine = "apple-vision";
-#else
-                        const QString engine = "tesseract";
-#endif
                         current.recognizedText = {{"text", text}, {"engine", engine}};
                         if (!result.engineLanguage.isEmpty()) current.recognizedText.insert("language", result.engineLanguage.left(100));
                         self->updateRecognizedText(id, current.recognizedText);

@@ -536,7 +536,8 @@ WinRtOcrOutcome winrtOcrRecognize(const QImage &preparedImage, const QString &pr
     }
 
     UINT32 engineMaxDim = static_cast<UINT32>(ocrMaxImageDimension());
-    ocrStatics->get_MaxImageDimension(&engineMaxDim);
+    if (FAILED(ocrStatics->get_MaxImageDimension(&engineMaxDim)) || engineMaxDim == 0)
+        engineMaxDim = static_cast<UINT32>(ocrMaxImageDimension());
     const int maxDim = std::min(ocrMaxImageDimension(), static_cast<int>(engineMaxDim));
     const QVector<QRect> bands = ocrBands(preparedImage.size(), maxDim);
     const QSize fullSize = preparedImage.size();

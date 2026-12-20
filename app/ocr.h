@@ -97,25 +97,6 @@ QRectF ocrBandBoxToImage(const QRectF &box, const QRect &band, const QSize &size
 // joined without a separator; actual word contents and wider gaps are preserved.
 QString joinOcrWords(const QVector<OcrLine> &words);
 
-// Reads the payload the Windows bridge writes:
-//   {"engineLanguage":"<tag>","lines":[{"text":"..","x":0,"y":0,"w":0,"h":0}]}
-// where a box is in pixels of the band that was read. When the bridge could not
-// run at all it writes {"error":".."} instead. Both outputs are replaced, never
-// appended to, so a caller can merge the bands itself. Exposed so the format can
-// be covered by a test without a recogniser being installed.
-bool parseOcrPayload(const QByteArray &payload, const QRect &band, const QSize &size,
-                     QString *language, QVector<OcrLine> *lines, QString *error);
-bool parseTesseractTsv(const QByteArray &payload, const QRect &band, const QSize &size,
-                      QVector<OcrLine> *lines);
-
-// Fills in the placeholders of the Windows bridge script. Two details matter and
-// neither is visible from the caller: the paths have to reach the script as native
-// Windows paths, because the file APIs of the Windows Runtime reject the forward
-// slashes Qt works with, and they have to be safe inside a single quoted
-// PowerShell string, because a user name can contain a quote.
-QString prepareOcrBridge(const QString &script, const QString &image, const QString &output,
-                         const QString &language);
-
 // Implemented in ocr_win.cpp through the in-process Windows.Media.Ocr WinRT ABI.
 struct WinRtOcrOutcome {
     bool ok = false;

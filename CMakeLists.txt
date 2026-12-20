@@ -1,7 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
-# Windows-only C++20 / Qt6 build. The only C sources are the vendored zlib files
-# under third_party/, which is why the C language is enabled at all.
-project(picture-editing VERSION 0.13.5 LANGUAGES C CXX)
+# Pure Windows C++20 / Qt6 build.
+project(picture-editing VERSION 0.13.5 LANGUAGES CXX)
 if(NOT WIN32)
   message(FATAL_ERROR "picture-editing targets Windows only.")
 endif()
@@ -25,18 +24,12 @@ target_link_libraries(h2d_agent PRIVATE advapi32)
 add_library(h2d_diagnostics STATIC app/diagnostics.cpp)
 target_include_directories(h2d_diagnostics PUBLIC app)
 target_link_libraries(h2d_diagnostics PUBLIC Qt6::Core)
-add_library(edithere_zlib STATIC third_party/zlib/adler32.c third_party/zlib/crc32.c
-  third_party/zlib/deflate.c third_party/zlib/trees.c third_party/zlib/zutil.c)
-set_target_properties(edithere_zlib PROPERTIES AUTOMOC OFF POSITION_INDEPENDENT_CODE ON)
-target_include_directories(edithere_zlib PUBLIC third_party/zlib)
-target_compile_definitions(edithere_zlib PUBLIC Z_SOLO)
-add_library(h2d_ui STATIC ${UI} ${PLATFORM} app/platform.h app/tesseract.cpp app/videoplayback.cpp)
+add_library(h2d_ui STATIC ${UI} ${PLATFORM} app/platform.h app/videoplayback.cpp)
 target_sources(h2d_ui PRIVATE app/diagnosticspage.cpp)
 target_sources(h2d_ui PRIVATE app/aifeedbacksnapshot.cpp)
 target_link_libraries(h2d_ui PUBLIC h2d_ai_text)
 target_include_directories(h2d_ui PUBLIC app)
 target_link_libraries(h2d_ui PUBLIC h2d_agent h2d_core Qt6::Widgets Qt6::Svg Qt6::Concurrent Qt6::Network Qt6::Multimedia Qt6::MultimediaWidgets)
-target_link_libraries(h2d_ui PRIVATE edithere_zlib)
 target_link_libraries(h2d_ui PUBLIC h2d_diagnostics)
 # Desktop and Web consume these same semantic SVGs. They are embedded, so an
 # installed editor has no dependency on the source tree or a running web service.

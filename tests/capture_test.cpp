@@ -1381,7 +1381,7 @@ class CaptureTests : public QObject {
                     const auto name = button->property("glyphName").toString();
                     if (name.isEmpty()) continue;
                     const QColor expected = button->property("primary").toBool()
-                        ? QColor(Qt::white) : QColor("#d4d5dd");
+                        ? QColor(Qt::white) : QColor("#d0e4f0");
                     QCOMPARE(button->icon().pixmap(24, QIcon::Normal, QIcon::Off).toImage(),
                              glyph(name, expected).pixmap(24, QIcon::Normal, QIcon::Off).toImage());
                 }

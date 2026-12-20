@@ -43,19 +43,6 @@ class OcrTests : public QObject {
         QCOMPARE(language->currentData().toInt(), int(OcrLanguageMode::SimplifiedChinese));
         QVERIFY(!language->isEnabled());
     }
-    void tesseractLinesKeepBandCoordinates() {
-        const QByteArray header = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n";
-        QVector<OcrLine> lines;
-        QVERIFY(parseTesseractTsv(header + "5\t1\t1\t1\t1\t1\t10\t20\t30\t15\t90\tHello\n"
-                                           "5\t1\t1\t1\t1\t2\t45\t20\t40\t15\t91\tworld\n",
-                                  QRect(0, 100, 200, 100), QSize(200, 400), &lines));
-        QCOMPARE(lines.size(), 1);
-        QCOMPARE(lines[0].text, QString("Hello world"));
-        QCOMPARE(lines[0].box, QRectF(0.05, 0.30, 0.375, 0.0375));
-        QVERIFY(!parseTesseractTsv(header + "5\t1\t1\t1\t1\t1\t-1\t20\t30\t15\t90\tBad\n",
-                                   QRect(0, 0, 200, 100), QSize(200, 100), &lines));
-        QVERIFY(!parseTesseractTsv("not a TSV", QRect(0, 0, 200, 100), QSize(200, 100), &lines));
-    }
   private:
     // Rows of a five by seven pixel font, one string per row. Qt ships no fonts for
     // the offscreen platform, so drawing real text there would produce a blank
@@ -435,35 +422,6 @@ class OcrTests : public QObject {
                  QStringLiteral("甲\u3000乙"));
         QCOMPARE(joinOcrWords({}), QString());
     }
-    void windowsWordBoxesGuideCjkJoiningAndLegacyTextStaysIntact() {
-        QVector<OcrLine> lines;
-        QString language, error;
-        const QByteArray payload = QStringLiteral(R"({"engineLanguage":"zh-Hans-CN","lines":[
-            {"text":"设 置 帮 助","x":0,"y":0,"w":100,"h":20,"words":[
-                {"text":"设","x":0,"y":0,"w":16,"h":20},
-                {"text":"置","x":18,"y":0,"w":16,"h":20},
-                {"text":"帮","x":60,"y":0,"w":16,"h":20},
-                {"text":"助","x":78,"y":0,"w":16,"h":20}]},
-            {"text":"甲 乙\u3000丙","x":0,"y":30,"w":100,"h":20}]})").toUtf8();
-        QVERIFY2(parseOcrPayload(payload, QRect(0, 0, 120, 80), QSize(120, 80),
-                                 &language, &lines, &error), qPrintable(error));
-        QCOMPARE(lines.size(), 2);
-        QCOMPARE(lines[0].text, QStringLiteral("设置 帮助"));
-        // Text without word geometry is not evidence that a space is synthetic.
-        QCOMPARE(lines[1].text, QStringLiteral("甲 乙\u3000丙"));
-    }
-    void tesseractCjkWordBoxesKeepMenuGaps() {
-        const QByteArray header = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n";
-        const QByteArray words = QStringLiteral(
-            "5\t1\t1\t1\t1\t1\t0\t0\t16\t20\t90\t设\n"
-            "5\t1\t1\t1\t1\t2\t18\t0\t16\t20\t90\t置\n"
-            "5\t1\t1\t1\t1\t3\t60\t0\t16\t20\t90\t帮\n"
-            "5\t1\t1\t1\t1\t4\t78\t0\t16\t20\t90\t助\n").toUtf8();
-        QVector<OcrLine> lines;
-        QVERIFY(parseTesseractTsv(header + words, QRect(0, 0, 120, 40), QSize(120, 40), &lines));
-        QCOMPARE(lines.size(), 1);
-        QCOMPARE(lines[0].text, QStringLiteral("设置 帮助"));
-    }
     void boxesOfABandLandOnTheWholePicture() {
         const QSize size(1000, 4000);
         const QRect band(0, 800, 1000, 800);
@@ -476,68 +434,6 @@ class OcrTests : public QObject {
         QCOMPARE(box.height(), 0.0125);
         QVERIFY(ocrBandBoxToImage(QRectF(0, 0, 1, 1), band, QSize()).isEmpty());
     }
-    void bridgeIsGivenNativePathsAndSafeQuoting() {
-        const QString script = QStringLiteral("$i='__EDITHERE_IMAGE__'\n$o='__EDITHERE_OUTPUT__'\n$l='__EDITHERE_LANGUAGE__'");
-        const QString prepared = prepareOcrBridge(
-            script, QStringLiteral("C:/Users/小王's/AppData/Local/Temp/band-0.png"),
-            QStringLiteral("C:/Temp/result.json"), QStringLiteral("zh-Hans-CN"));
-#ifdef Q_OS_WIN
-        // Qt hands out forward slashes everywhere; the Windows Runtime rejects them
-        // with "the given path's format is not supported", so the script must never
-        // see one. Only Windows turns them around, so this is asserted where it is
-        // true rather than everywhere.
-        QVERIFY2(!prepared.contains(QStringLiteral("C:/")), qPrintable(prepared));
-        QVERIFY(prepared.contains(QStringLiteral("C:\\Users\\")));
-#endif
-        // A single quote in a path would end the PowerShell string literal early.
-        QVERIFY2(!prepared.contains(QStringLiteral("小王's")), qPrintable(prepared));
-        QVERIFY(prepared.contains(QStringLiteral("小王''s")));
-        QVERIFY(prepared.contains(QStringLiteral("zh-Hans-CN")));
-        for (const auto placeholder : {"__EDITHERE_IMAGE__", "__EDITHERE_OUTPUT__", "__EDITHERE_LANGUAGE__"})
-            QVERIFY(!prepared.contains(QLatin1String(placeholder)));
-        // With no language chosen the argument is empty, not a stray placeholder.
-        const QString automatic = prepareOcrBridge(script, QStringLiteral("a.png"),
-                                                   QStringLiteral("b.json"), QString());
-        QVERIFY(automatic.contains(QStringLiteral("$l=''")));
-    }
-    void payloadIsReadInPictureCoordinates() {
-        const QSize size(1000, 4000);
-        const QRect band(0, 800, 1000, 800);
-        const QByteArray payload = R"({"engineLanguage":"zh-Hans-CN","lines":[
-            {"text":"第一行","x":0,"y":0,"w":500,"h":40},
-            {"text":"second line","x":100,"y":100,"w":400,"h":50}]})";
-        QString language;
-        QVector<OcrLine> lines;
-        QString error;
-        QVERIFY2(parseOcrPayload(payload, band, size, &language, &lines, &error), qPrintable(error));
-        QCOMPARE(language, QStringLiteral("zh-Hans-CN"));
-        QCOMPARE(lines.size(), 2);
-        QCOMPARE(lines.first().text, QString::fromUtf8("第一行"));
-        QCOMPARE(lines.first().box.y(), 0.2);
-        QCOMPARE(lines.last().box.y(), 0.225);
-        // A blank band still reports the language, which is what the result window
-        // names, so an empty list of lines is a valid answer.
-        QVERIFY(parseOcrPayload(R"({"engineLanguage":"en-US","lines":[]})", band, size, &language, &lines,
-                               &error));
-        QVERIFY(lines.isEmpty());
-        QCOMPARE(language, QStringLiteral("en-US"));
-    }
-    void payloadThatCannotBeTrustedIsRejected() {
-        const QSize size(100, 100);
-        const QRect band(0, 0, 100, 100);
-        QString language, error;
-        QVector<OcrLine> lines;
-        QVERIFY(!parseOcrPayload(QByteArray("not json at all"), band, size, &language, &lines, &error));
-        QVERIFY(!error.isEmpty());
-        QVERIFY(!parseOcrPayload(QByteArray("[]"), band, size, &language, &lines, &error));
-        QVERIFY(!parseOcrPayload(R"({"engineLanguage":"en-US"})", band, size, &language, &lines, &error));
-        // Without a picture size there is nothing to make the boxes relative to.
-        QVERIFY(!parseOcrPayload(R"({"lines":[]})", band, QSize(), &language, &lines, &error));
-        // An empty line is dropped rather than shown as a blank row.
-        QVERIFY(parseOcrPayload(R"({"engineLanguage":"en-US","lines":[{"text":"","x":0,"y":0,"w":1,"h":1}]})",
-                                band, size, &language, &lines, &error));
-        QVERIFY(lines.isEmpty());
-    }
     void resultsReadBackAsLinesOfText() {
         OcrResult result;
         result.lines = {{QString::fromUtf8("第一行"), {}}, {QStringLiteral("second"), {}}};
@@ -547,11 +443,7 @@ class OcrTests : public QObject {
     void rapidRequestsAnswerOnlyTheLatestPicture() {
         if (!OcrEngine::supported())
             QSKIP("this build has no recogniser");
-#ifdef Q_OS_LINUX
-        const QString english = QStringLiteral("eng");
-#else
         const QString english = QStringLiteral("en-US");
-#endif
         if (!OcrEngine::availableLanguages().contains(english, Qt::CaseInsensitive))
             QSKIP("no English recogniser is installed for this session");
         QTest::failOnWarning(QRegularExpression("^(QTemporaryDir: Unable to remove|QProcess: Destroyed while process)"));

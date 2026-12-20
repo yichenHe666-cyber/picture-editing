@@ -92,12 +92,6 @@ QImage opaqueForOcr(const QImage &image) {
     result.setDevicePixelRatio(image.devicePixelRatio());
     return result;
 }
-
-QString quoteForPowerShell(const QString &value) {
-    QString escaped = value;
-    escaped.replace(QLatin1Char('\''), QLatin1String("''"));
-    return escaped;
-}
 } // namespace
 
 QString ocrLanguageTag(OcrLanguageMode mode) {
@@ -378,81 +372,6 @@ QRectF ocrBandBoxToImage(const QRectF &box, const QRect &band, const QSize &size
     const QRectF placed(box.x() + band.x(), box.y() + band.y(), box.width(), box.height());
     return QRectF(placed.x() / size.width(), placed.y() / size.height(),
                   placed.width() / size.width(), placed.height() / size.height());
-}
-
-bool parseOcrPayload(const QByteArray &payload, const QRect &band, const QSize &size, QString *language,
-                     QVector<OcrLine> *lines, QString *error) {
-    auto fail = [error](const QString &message) {
-        if (error)
-            *error = message;
-        return false;
-    };
-    if (size.isEmpty())
-        return fail(QStringLiteral("no image size to normalise against"));
-    // The outputs describe this payload alone; the caller merges the bands, which
-    // keeps a failed band from leaving half of an earlier answer behind.
-    if (language)
-        language->clear();
-    if (lines)
-        lines->clear();
-    QJsonParseError parseError{};
-    const auto document = QJsonDocument::fromJson(payload, &parseError);
-    if (parseError.error != QJsonParseError::NoError || !document.isObject())
-        return fail(QStringLiteral("payload is not a JSON object: ") + parseError.errorString());
-    const auto object = document.object();
-    // The bridge answers with an error object instead of lines when it could not
-    // run, so the reason it gives is what the log should carry.
-    if (object.contains(QStringLiteral("error")))
-        return fail(QStringLiteral("the bridge reported: ") +
-                    object.value(QStringLiteral("error")).toString());
-    // A band of blank paper still answers with the language, which is what the
-    // result window shows, so the tag is read before the lines are.
-    if (language && object.contains(QStringLiteral("engineLanguage")))
-        *language = object.value(QStringLiteral("engineLanguage")).toString();
-    if (!object.contains(QStringLiteral("lines")) || !object.value(QStringLiteral("lines")).isArray())
-        return fail(QStringLiteral("payload has no lines array"));
-    if (lines) {
-        for (const auto &entry : object.value(QStringLiteral("lines")).toArray()) {
-            const auto item = entry.toObject();
-            auto text = item.value(QStringLiteral("text")).toString();
-            if (item.contains(QStringLiteral("words"))) {
-                if (!item.value(QStringLiteral("words")).isArray())
-                    return fail(QStringLiteral("line words is not an array"));
-                QVector<OcrLine> words;
-                for (const auto &value : item.value(QStringLiteral("words")).toArray()) {
-                    const auto word = value.toObject();
-                    words.append({word.value(QStringLiteral("text")).toString(),
-                                  QRectF(word.value(QStringLiteral("x")).toDouble(),
-                                         word.value(QStringLiteral("y")).toDouble(),
-                                         word.value(QStringLiteral("w")).toDouble(),
-                                         word.value(QStringLiteral("h")).toDouble())});
-                }
-                text = joinOcrWords(words);
-            }
-            if (text.isEmpty())
-                continue;
-            const QRectF box(item.value(QStringLiteral("x")).toDouble(),
-                             item.value(QStringLiteral("y")).toDouble(),
-                             item.value(QStringLiteral("w")).toDouble(),
-                             item.value(QStringLiteral("h")).toDouble());
-            // Old payloads without words and Vision's text keep their real spaces.
-            lines->append({text, ocrBandBoxToImage(box, band, size)});
-        }
-    }
-    if (error)
-        error->clear();
-    return true;
-}
-
-QString prepareOcrBridge(const QString &script, const QString &image, const QString &output,
-                         const QString &language) {
-    // The Windows Runtime file APIs take native paths only; a forward slash makes
-    // GetFileFromPathAsync fail with "the given path's format is not supported".
-    QString prepared = script;
-    prepared.replace(QStringLiteral("__EDITHERE_IMAGE__"), quoteForPowerShell(QDir::toNativeSeparators(image)));
-    prepared.replace(QStringLiteral("__EDITHERE_OUTPUT__"), quoteForPowerShell(QDir::toNativeSeparators(output)));
-    prepared.replace(QStringLiteral("__EDITHERE_LANGUAGE__"), quoteForPowerShell(language));
-    return prepared;
 }
 
 QString OcrResult::text() const {

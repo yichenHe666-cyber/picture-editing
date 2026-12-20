@@ -265,7 +265,7 @@ class PlatformTests : public QObject {
         QPoint native = frame.nativeGeometry.topLeft() + pixel(global);
         QProcess probe;
         probe.setProgram(qEnvironmentVariable("H2D_PLATFORM_PROBE",
-                                              QCoreApplication::applicationDirPath() + "/EditHere.exe"));
+                                              QCoreApplication::applicationDirPath() + "/picture-editing.exe"));
         probe.setArguments({"--inspect", QString::number(native.x()), QString::number(native.y()), "0"});
 #ifdef Q_OS_WIN
         probe.setCreateProcessArgumentsModifier(
