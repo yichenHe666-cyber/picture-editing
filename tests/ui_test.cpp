@@ -339,7 +339,7 @@ class UiTests : public QObject {
         const auto path = temporary.filePath("settings.ini");
         auto settings = defaultSettings();
         settings.shortcuts["capture"] = {}; settings.shortcuts["annotate"] = {};
-        settings.captureOnStartup = false; settings.checkUpdatesOnStartup = false;
+        settings.captureOnStartup = false;
         for (int session = 0; session < 2; ++session) {
             Controller controller(nullptr, session == 0 ? settings : loadSettings(path), path);
             auto tray = controller.findChild<QSystemTrayIcon *>("edithereTray"); QVERIFY(tray && tray->contextMenu());
@@ -786,13 +786,6 @@ class UiTests : public QObject {
         tabs->setCurrentIndex(2);
         QTest::qWait(50);
         artifact(dialog, "settings-defaults-light.png");
-        dialog.showUpdates();
-        QTest::qWait(50);
-        artifact(dialog, "settings-updates-light.png");
-        auto status = dialog.findChild<QLabel *>("updateStatus");
-        QVERIFY(status && status->text().contains("尚未"));
-        applyTheme(ThemeMode::Dark);
-        artifact(dialog, "settings-updates-dark.png");
         applyTheme(ThemeMode::System);
     }
     void shortcutChangesAndThemesPreserveFeedback() {
@@ -1076,7 +1069,6 @@ class UiTests : public QObject {
         settings.shortcuts["capture"] = {};
         settings.shortcuts["annotate"] = {};
         settings.captureOnStartup = false;
-        settings.checkUpdatesOnStartup = false;
         Controller controller(nullptr, settings, settingsFile);
         controller.start(false);
         auto tray = controller.findChild<QSystemTrayIcon *>("edithereTray");
@@ -1631,7 +1623,6 @@ class UiTests : public QObject {
         settings.shortcuts["capture"] = {};
         settings.shortcuts["annotate"] = {};
         settings.captureOnStartup = false;
-        settings.checkUpdatesOnStartup = false;
         Controller controller(nullptr, settings);
         controller.start(false);
         auto tray = controller.findChild<QSystemTrayIcon *>("edithereTray");
@@ -2763,7 +2754,7 @@ class UiTests : public QObject {
         const auto path = temporary.filePath("settings.ini");
         auto initial = defaultSettings();
         initial.shortcuts["capture"] = {}; initial.shortcuts["annotate"] = {};
-        initial.captureOnStartup = false; initial.checkUpdatesOnStartup = false;
+        initial.captureOnStartup = false;
         initial.feedbackDir = temporary.filePath("feedback");
         {
             Controller controller(nullptr, initial, path);

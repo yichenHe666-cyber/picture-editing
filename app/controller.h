@@ -4,7 +4,6 @@
 #include "ocr.h"
 #include "overlay.h"
 #include "settings.h"
-#include "updatechecker.h"
 #include <QPointer>
 #include <QSystemTrayIcon>
 #include <QElapsedTimer>
@@ -26,7 +25,7 @@ class Controller final : public QObject {
     void capture();
     void activate();
     void quit();
-    void openSettings(bool updates = false, bool toolbar = false);
+    void openSettings(bool toolbar = false);
     QJsonObject handleAgentRequest(const QJsonObject &request);
     void cancelAgentSession(const QString &id, const QString &code, const QString &message);
   signals:
@@ -61,12 +60,7 @@ class Controller final : public QObject {
     void completeCapture(Overlay *source, QRect pixels, QVector<Candidate> candidates);
     void completeCapture(const ScreenFrame &frame, QRect pixels, QVector<Candidate> candidates);
     void updateTrayShortcut();
-    void scheduleStartupUpdate();
-    void startupUpdateFinished(const UpdateChecker::Result &result);
-    void presentStartupUpdate();
-    void readInstallationReceipt();
-    void presentInstallationReceipt();
-    void openSettingsDialog(bool updates, bool toolbar, const UpdateChecker::Result *release = nullptr, bool ai = false);
+    void openSettingsDialog(bool toolbar = false, bool ai = false);
     // What the toolbar beside a finished region can do with it.
     void copyRegion(Overlay *source);
     void pinRegion(Overlay *source);
@@ -166,7 +160,7 @@ class Controller final : public QObject {
     // again.
     QAction *annotateAction_ = nullptr;
     QAction *accessibilityAction_ = nullptr;
-    QAction *settingsAction_ = nullptr, *updatesAction_ = nullptr, *quitAction_ = nullptr;
+    QAction *settingsAction_ = nullptr, *quitAction_ = nullptr;
     Editor editor_;
     QSystemTrayIcon tray_;
     GlobalShortcut shortcut_;
@@ -174,10 +168,6 @@ class Controller final : public QObject {
     QVector<Overlay *> overlays_;
     QString agentSessionId_, agentOutput_;
     FeedbackExportOptions agentExportOptions_;
-    bool startupUpdateChecked_ = false;
-    std::optional<UpdateChecker::Result> pendingStartupUpdate_;
-    bool installationReceiptChecked_ = false;
-    QJsonObject pendingInstallationReceipt_;
     bool capturing_ = false, wasVisible_ = false;
     CaptureHistory history_;
     // Which earlier capture the capture windows are showing, or -1 for the screen.

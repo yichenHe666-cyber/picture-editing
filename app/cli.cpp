@@ -7,6 +7,7 @@
 #include "settings.h"
 #include "videoproject.h"
 #include "imageset.h"
+#include "cli_commands.h"
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QDir>
@@ -35,11 +36,9 @@ int printResult(const QJsonObject &result) {
     return agentExitCode(result);
 }
 QString guiExecutable() {
-#ifdef Q_OS_WIN
-    return QDir(QCoreApplication::applicationDirPath()).filePath("EditHere.exe");
-#else
-    return QDir(QCoreApplication::applicationDirPath()).filePath("EditHere");
-#endif
+    const QDir dir(QCoreApplication::applicationDirPath());
+    const QString primary = dir.filePath("picture-editing.exe");
+    return QFileInfo(primary).isFile() ? primary : dir.filePath("EditHere.exe");
 }
 }
 int main(int argc, char **argv) {
@@ -57,20 +56,22 @@ int main(int argc, char **argv) {
         application = std::make_unique<QGuiApplication>(argc, argv);
     } else application = std::make_unique<QCoreApplication>(argc, argv);
     auto &app = *application;
-    app.setApplicationName("edithere-cli");
+    app.setApplicationName("picture-editing-cli");
     app.setApplicationVersion(EDITHERE_VERSION);
     auto args = app.arguments();
     args.removeFirst();
     if (args == QStringList{"--help"} || args == QStringList{"help"} || args.isEmpty()) {
-        std::puts("EditHere Agent CLI " EDITHERE_VERSION "\n"
+        std::puts("picture-editing CLI " EDITHERE_VERSION "\n"
                   "Usage:\n"
-                  "  edithere-cli --help | --version\n"
-                  "  edithere-cli status\n"
-                  "  edithere-cli open <image-video-or-project> [--page-context <page>]\n"
-                  "  edithere-cli capture\n"
-                  "  edithere-cli export <project> --output <new.json> [--embed-image | --no-image] [--preview]\n"
-                  "  edithere-cli annotate <image-video-or-project> --output <new.json> [--embed-image | --no-image] [--preview] [--timeout <seconds>] [--page-context <page>]\n\n"
-                  "annotate waits for the user to finish in EditHere (default timeout 1800s; range 1..86400).\n"
+                  "  picture-editing-cli --help | --version\n"
+                  "  picture-editing-cli status\n"
+                  "  picture-editing-cli open <image-video-or-project> [--page-context <page>]\n"
+                  "  picture-editing-cli capture\n"
+                  "  picture-editing-cli export <project> --output <new.json> [--embed-image | --no-image] [--preview]\n"
+                  "  picture-editing-cli annotate <image-video-or-project> --output <new.json> [--embed-image | --no-image] [--preview] [--timeout <seconds>] [--page-context <page>]\n"
+                  "  picture-editing-cli image-set <create|upsert|remove|list|bundle> ...\n"
+                  "  picture-editing-cli mcp [--help]\n\n"
+                  "annotate waits for the user to finish in picture-editing (default timeout 1800s; range 1..86400).\n"
                   "Feedback saves the original beside JSON by default. Output and sidecars must not exist; their parent must exist.\n"
                   "Video projects export video-feedback-1: timestamped frames and an object index linked by frameId.\n"
                   "Source videos stay referenced by path. --embed-image embeds originals; --no-image keeps only image metadata. --preview adds lossless numbered PNG previews.\n"
@@ -80,11 +81,13 @@ int main(int argc, char **argv) {
                   "Exit codes: 0 success, 2 arguments/protocol, 3 unavailable, 4 busy, 5 I/O, 6 cancelled, 7 timeout, 8 desktop access required.");
         return 0;
     }
-    if (args == QStringList{"--version"}) { std::puts("EditHere " EDITHERE_VERSION); return 0; }
+    if (args == QStringList{"--version"}) { std::puts("picture-editing " EDITHERE_VERSION); return 0; }
     const auto command = args.takeFirst();
+    if (command == "image-set") return runImageSetCommand(args);
+    if (command == "mcp") return runMcpServer(args);
     const bool withPath = command == "open" || command == "export" || command == "annotate";
     if (!withPath && command != "status" && command != "capture")
-        return printResult(agentError("invalid_arguments", "Unknown command. Run edithere-cli --help."));
+        return printResult(agentError("invalid_arguments", "Unknown command. Run picture-editing-cli --help."));
     QString input, output, pageContext;
     FeedbackExportOptions options;
     options.includeRecognizedText = recognizedTextExportEnabled();
@@ -170,7 +173,7 @@ int main(int argc, char **argv) {
         }, [] {
             const auto executable = guiExecutable();
             if (!QFileInfo(executable).isFile())
-                return QString("Cannot find EditHere next to this CLI. Install or unpack the complete application.");
+                return QString("Cannot find picture-editing next to this CLI. Install or unpack the complete application.");
             return launchAgentDesktop(executable);
         });
     if (!connection.isEmpty()) return printResult(connection);
@@ -198,9 +201,9 @@ int main(int argc, char **argv) {
         if (state == AgentFrameState::Complete) return printResult(response);
         if (state == AgentFrameState::Invalid) return printResult(agentError("protocol_error", error));
         if (socket.state() == QLocalSocket::UnconnectedState)
-            return printResult(agentConnectionError({false, socket.error(), socket.errorString()}, AgentEndpoint::Agent, "response", "EditHere disconnected before returning a result. No completion was confirmed."));
+            return printResult(agentConnectionError({false, socket.error(), socket.errorString()}, AgentEndpoint::Agent, "response", "picture-editing disconnected before returning a result. No completion was confirmed."));
         socket.waitForReadyRead(int(qBound<qint64>(qint64(0), deadlineMs - waiting.elapsed(), qint64(500))));
     }
     socket.abort();
-    return printResult(agentError("timeout", "EditHere did not respond in time. Your edits remain in the application."));
+    return printResult(agentError("timeout", "picture-editing did not respond in time. Your edits remain in the application."));
 }

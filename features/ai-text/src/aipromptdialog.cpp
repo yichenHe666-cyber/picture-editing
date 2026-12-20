@@ -13,7 +13,7 @@ namespace h2d {
 std::optional<QString> editAiSystemPrompt(const QString &prompt, QWidget *parent) {
     QDialog dialog(parent);
     dialog.setObjectName("aiPromptDialog");
-    dialog.setWindowTitle(QCoreApplication::translate("h2d::AiSettingsPage", "EditHere 系统提示词"));
+    dialog.setWindowTitle(QCoreApplication::translate("h2d::AiSettingsPage", "picture-editing 系统提示词"));
     dialog.resize(680, 560);
     auto *body = new QVBoxLayout(&dialog);
     body->setContentsMargins(24, 24, 24, 24);

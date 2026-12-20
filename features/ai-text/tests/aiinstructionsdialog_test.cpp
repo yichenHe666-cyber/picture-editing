@@ -177,7 +177,7 @@ class AiInstructionsTests final : public QObject {
         QTRY_VERIFY(output->toPlainText().contains("Dashboard"));
         QCOMPARE(api.requests, 1);
         QCOMPARE(api.request["instructions"].toString(), aiSystemPrompt());
-        QVERIFY(api.request["instructions"].toString().startsWith("你负责将用户在 EditHere 中的图形化批注与几何调整"));
+        QVERIFY(api.request["instructions"].toString().startsWith("你负责将用户在 picture-editing 中的图形化批注与几何调整"));
 
         const auto task = requestTask(api.request);
         const auto context = task["feedbackContext"].toObject();

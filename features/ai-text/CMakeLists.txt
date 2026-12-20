@@ -4,9 +4,6 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   set(CMAKE_CXX_STANDARD 20)
   set(CMAKE_CXX_STANDARD_REQUIRED ON)
   set(CMAKE_AUTOMOC ON)
-  if(APPLE)
-    enable_language(OBJCXX)
-  endif()
   find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Svg Network Test)
   qt_standard_project_setup()
 endif()
@@ -61,7 +58,7 @@ qt_add_resources(ai_text_workbench_host ui_icons PREFIX "/ui-icons"
   FILES "${EDITHERE_ROOT}/assets/ui-icons/manifest.json" ${AI_TEXT_UI_ICONS})
 qt_add_resources(ai_text_workbench_host brand_symbol PREFIX "/brand"
   BASE "${EDITHERE_ROOT}/assets/icons"
-  FILES "${EDITHERE_ROOT}/assets/icons/edithere.svg")
+  FILES "${EDITHERE_ROOT}/assets/icons/picture-editing.svg")
 qt_add_executable(ai_text_workbench WIN32 EXCLUDE_FROM_ALL workbench/main.cpp)
 target_compile_definitions(ai_text_workbench PRIVATE AI_TEXT_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(ai_text_workbench PRIVATE h2d_ai_text ai_text_workbench_host)
@@ -69,13 +66,13 @@ qt_add_resources(ai_text_workbench ai_text_samples PREFIX "/ai-samples" BASE wor
   FILES workbench/fixtures/screen.svg workbench/fixtures/screen-result.svg
     workbench/fixtures/feedback.json workbench/fixtures/reply.json)
 set_target_properties(ai_text_workbench PROPERTIES
-  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}" MACOSX_BUNDLE FALSE)
+  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   enable_testing()
   qt_add_executable(ai_feedback_tests tests/aifeedback_test.cpp)
   target_link_libraries(ai_feedback_tests PRIVATE h2d_ai_text ai_text_workbench_host Qt6::Test)
-  set_target_properties(ai_feedback_tests PROPERTIES WIN32_EXECUTABLE FALSE MACOSX_BUNDLE FALSE)
+  set_target_properties(ai_feedback_tests PROPERTIES WIN32_EXECUTABLE FALSE)
   add_test(NAME ai-feedback COMMAND ai_feedback_tests)
   if(WIN32)
     include("${EDITHERE_ROOT}/cmake/WindowsTestRuntime.cmake")

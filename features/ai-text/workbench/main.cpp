@@ -110,7 +110,7 @@ int main(int argc, char **argv) {
     QCoreApplication::setOrganizationName("EditHereDevelopment");
     QCoreApplication::setApplicationName("AiTextWorkbench");
     QStandardPaths::setTestModeEnabled(true);
-    QCommandLineParser parser; parser.addHelpOption(); parser.setApplicationDescription("EditHere AI 文字模块：复用真实界面的独立调试入口");
+    QCommandLineParser parser; parser.addHelpOption(); parser.setApplicationDescription("picture-editing AI 文字模块：复用真实界面的独立调试入口");
     parser.addOption({"live", "手动连接真实 API（配置和密钥只存本次内存）"});
     parser.addOption({"dark", "使用深色界面"});
     parser.addOption({"settings", "先打开连接设置"});

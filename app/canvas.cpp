@@ -96,10 +96,10 @@ void Canvas::setPreviewSize(QSize size) {
 }
 void Canvas::setMode(Mode mode) {
     mode_ = mode;
-    drawing_ = moving_ = panning_ = false;
+    drawing_ = moving_ = panning_ = handPanning_ = false;
     stopMiddlePan();
     picker_.reset();
-    setCursor(mode == Adjust ? Qt::ArrowCursor : Qt::CrossCursor);
+    setCursor(mode == Hand ? Qt::OpenHandCursor : (mode == Adjust ? Qt::ArrowCursor : Qt::CrossCursor));
     update();
 }
 void Canvas::setZoom(double value) {
@@ -425,6 +425,13 @@ void Canvas::mousePressEvent(QMouseEvent *e) {
     if (e->button() != Qt::LeftButton)
         return;
     setFocus();
+    if (mode_ == Hand) {
+        handPanning_ = true;
+        handPanLast_ = e->globalPosition().toPoint();
+        setCursor(Qt::ClosedHandCursor);
+        e->accept();
+        return;
+    }
     if (space_ || (e->modifiers() & Qt::AltModifier)) {
         panning_ = true;
         panStart_ = e->globalPosition().toPoint();
@@ -518,6 +525,20 @@ void Canvas::mouseMoveEvent(QMouseEvent *e) {
         e->accept();
         return;
     }
+    if (handPanning_) {
+        if (!(e->buttons() & Qt::LeftButton)) {
+            handPanning_ = false;
+            setCursor(mode_ == Hand ? Qt::OpenHandCursor : Qt::ArrowCursor);
+        } else {
+            const QPoint current = e->globalPosition().toPoint();
+            const QPoint delta = current - handPanLast_;
+            handPanLast_ = current;
+            if (!delta.isNull())
+                emit panRequested(delta);
+        }
+        e->accept();
+        return;
+    }
     if (panning_) {
         if (!window()->isFullScreen() && !window()->isMaximized())
             window()->move(windowStart_ + e->globalPosition().toPoint() - panStart_);
@@ -553,6 +574,12 @@ void Canvas::mouseReleaseEvent(QMouseEvent *e) {
     }
     if (e->button() != Qt::LeftButton)
         return;
+    if (handPanning_) {
+        handPanning_ = false;
+        setCursor(mode_ == Hand ? Qt::OpenHandCursor : Qt::ArrowCursor);
+        e->accept();
+        return;
+    }
     if (panning_) {
         panning_ = false;
         return;

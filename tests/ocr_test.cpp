@@ -567,26 +567,17 @@ class OcrTests : public QObject {
         engine.recognize(blank, OcrLanguageMode::English,
                          [&](OcrResult answer) { ++latest; result = std::move(answer); });
         QVERIFY(engine.busy());
-#ifdef Q_OS_APPLE
-        // No event processing has delivered a completion yet. Replacements must
-        // queue behind the original native request, even if it has just finished
-        // on its worker thread. Deleting cancelled watchers hid parallel work.
         QCOMPARE(engine.findChildren<QFutureWatcherBase *>().size(), 1);
-#endif
         QTRY_COMPARE_WITH_TIMEOUT(latest, 1, 60000);
         QCOMPARE(abandoned, 0);
         QVERIFY(!engine.busy());
-        QTRY_VERIFY_WITH_TIMEOUT(engine.findChildren<QProcess *>().isEmpty(), 1000);
-#ifdef Q_OS_APPLE
         QTRY_VERIFY_WITH_TIMEOUT(engine.findChildren<QFutureWatcherBase *>().isEmpty(), 1000);
-#endif
         if (!result.ok && result.failure == OcrFailure::NoEngine)
             QSKIP("no English recogniser is installed for this session");
         QVERIFY2(result.ok, qPrintable(result.message));
         QVERIFY(result.lines.isEmpty());
     }
-#ifdef Q_OS_APPLE
-    void cancellingQueuedVisionWorkLeavesNoReplacementOrCallback() {
+    void cancellingQueuedWinRtWorkLeavesNoReplacementOrCallback() {
         OcrEngine engine;
         const auto image = sampleImage(QStringLiteral("EDITHERE"));
         int replies = 0;
@@ -598,30 +589,6 @@ class OcrTests : public QObject {
         QTRY_VERIFY_WITH_TIMEOUT(engine.findChildren<QFutureWatcherBase *>().isEmpty(), 60000);
         QCOMPARE(replies, 0);
         QVERIFY(!engine.busy());
-    }
-#endif
-#ifdef Q_OS_WIN
-    void missingHelperReportsFailureAndStopsBeingBusy() {
-        QTemporaryDir directory;
-        QVERIFY(directory.isValid());
-        const auto previousPath = qgetenv("PATH");
-        const bool hadPath = qEnvironmentVariableIsSet("PATH");
-        qputenv("PATH", directory.path().toLocal8Bit());
-        OcrEngine engine;
-        int replies = 0;
-        OcrResult result;
-        engine.recognize(sampleImage("EDITHERE"), OcrLanguageMode::English,
-                         [&](OcrResult answer) { ++replies; result = std::move(answer); });
-        QTest::qWait(500);
-        if (hadPath) qputenv("PATH", previousPath);
-        else qunsetenv("PATH");
-        QCOMPARE(replies, 1);
-        QVERIFY(!engine.busy());
-        QVERIFY(!result.ok);
-        QCOMPARE(result.failure, OcrFailure::Unavailable);
-        QVERIFY(!result.message.isEmpty());
-        QTest::qWait(100);
-        QCOMPARE(replies, 1);
     }
     void smallTextOnALargeCropIsEnlargedBeforeRecognition() {
         if (!OcrEngine::supported())
@@ -645,53 +612,7 @@ class OcrTests : public QObject {
         // what the assertion pins down: the crop was read at all.
         QVERIFY2(result.text().toUpper().contains("THERE"), qPrintable(result.text()));
     }
-    void cancellingAnActiveHelperDoesNotAnswerAnEarlierRequest() {
-        QTest::failOnWarning(QRegularExpression("^(QTemporaryDir: Unable to remove|QProcess: Destroyed while process)"));
-        OcrEngine engine;
-        int abandoned = 0, replacement = 0;
-        engine.recognize(sampleImage("EDITHERE"), OcrLanguageMode::English,
-                         [&](OcrResult) { ++abandoned; });
-        QVERIFY(engine.busy());
-        auto *helper = engine.findChild<QProcess *>();
-        QVERIFY(helper);
-        const auto encoded = QByteArray::fromBase64(helper->arguments().last().toLatin1());
-        const auto script = QString::fromUtf16(reinterpret_cast<const char16_t *>(encoded.constData()),
-                                               encoded.size() / 2);
-        const auto imagePath = QRegularExpression(R"(\$path = '((?:[^']|'')*)')").match(script);
-        QVERIFY(imagePath.hasMatch());
-        auto path = imagePath.captured(1);
-        path.replace("''", "'");
-        const auto scratch = QFileInfo(path).absolutePath();
-        QVERIFY(QFileInfo::exists(path));
-        engine.cancel();
-        QVERIFY2(!QFileInfo::exists(scratch), qPrintable(scratch));
-        engine.recognize(QImage(), OcrLanguageMode::English,
-                         [&](OcrResult) { ++replacement; });
-        QTest::qWait(100);
-        QCOMPARE(abandoned, 0);
-        QCOMPARE(replacement, 1);
-        QVERIFY(!engine.busy());
-    }
-    void theBridgeScriptIsEmbedded() {
-        QFile file(QStringLiteral(":/ocr/ocrbridge.ps1"));
-        QVERIFY2(file.open(QIODevice::ReadOnly), "the PowerShell bridge is missing from the build");
-        const QByteArray script = file.readAll();
-        QVERIFY(script.contains("__EDITHERE_IMAGE__"));
-        QVERIFY(script.contains("__EDITHERE_OUTPUT__"));
-        QVERIFY(script.contains("__EDITHERE_LANGUAGE__"));
-        // PowerShell reads the script from a command line, so a byte outside ASCII
-        // would be decoded with whatever the console code page happens to be.
-        bool ascii = true;
-        for (const char character : script)
-            ascii = ascii && uchar(character) < 0x80;
-        QVERIFY2(ascii, "the bridge script is not ASCII-only");
-        QVERIFY2(!script.startsWith("\xef\xbb\xbf"), "the bridge script must not carry a byte order mark");
-    }
-#endif
     void completedBandsLeaveNoHelperObjects() {
-#ifndef Q_OS_WIN
-        QSKIP("the helper lifetime regression concerns the Windows bridge");
-#else
         OcrEngine engine;
         QImage blank(120, ocrMaxImageDimension() + 100, QImage::Format_ARGB32);
         blank.fill(Qt::white);
@@ -704,8 +625,7 @@ class OcrTests : public QObject {
         QVERIFY2(result.ok, qPrintable(result.message));
         QVERIFY(result.lines.isEmpty());
         QVERIFY(!engine.busy());
-        QTRY_VERIFY_WITH_TIMEOUT(engine.findChildren<QProcess *>().isEmpty(), 1000);
-#endif
+        QTRY_VERIFY_WITH_TIMEOUT(engine.findChildren<QFutureWatcherBase *>().isEmpty(), 1000);
     }
     void textIsReadBackFromAPicture() {
         if (!OcrEngine::supported())

@@ -7,7 +7,7 @@ namespace h2d {
 class Canvas final : public QWidget {
     Q_OBJECT
   public:
-    enum Mode { Smart, Point, Rectangle, Adjust };
+    enum Mode { Smart, Point, Rectangle, Adjust, Hand };
     explicit Canvas(QWidget *parent = nullptr);
     void setDocument(Document *doc);
     void setPreviewSize(QSize size);
@@ -79,8 +79,8 @@ class Canvas final : public QWidget {
     QString selected_;
     CandidatePicker picker_;
     bool drawing_ = false, moving_ = false, panning_ = false, space_ = false;
-    bool middlePanning_ = false, suppressMouse_ = false;
-    QPoint start_, end_, panStart_, windowStart_, middlePanLast_;
+    bool middlePanning_ = false, handPanning_ = false, suppressMouse_ = false;
+    QPoint start_, end_, panStart_, windowStart_, middlePanLast_, handPanLast_;
     Note original_, preview_;
     int handle_ = -1;
     std::optional<Candidate> pending_;

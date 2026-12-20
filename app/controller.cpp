@@ -18,11 +18,6 @@
 #include "autostart.h"
 #include "settingsdialog.h"
 #include "ui.h"
-#include "updatechecker.h"
-#ifdef Q_OS_MACOS
-#include "trayeventguard_mac.h"
-#endif
-#include "updateauth.h"
 #include <QApplication>
 #include <QClipboard>
 #include <QMenu>
@@ -52,7 +47,7 @@ Controller::Controller(QObject *parent, const AppSettings &settings, const QStri
     annotateShortcut_.setObjectName("annotateShortcut");
     connect(&editor_, &Editor::agentFinishRequested, this, &Controller::finishAgentSession);
     connect(&editor_, &Editor::agentCancelRequested, this, [this] {
-        cancelAgentSession(agentSessionId_, "cancelled", "User cancelled. Edits remain in EditHere.");
+        cancelAgentSession(agentSessionId_, "cancelled", "User cancelled. Edits remain in picture-editing.");
     });
     editor_.setPreferences(settings_);
     editor_.setShortcuts(settings_.shortcuts);
@@ -78,16 +73,14 @@ Controller::Controller(QObject *parent, const AppSettings &settings, const QStri
 #ifdef Q_OS_MAC
     accessibilityAction_ = addTrayAction([this] {
         if (requestAccessibility())
-            tray_.showMessage("EditHere", tr("已启用系统元素识别"));
+            tray_.showMessage("picture-editing", tr("已启用系统元素识别"));
         else
-            tray_.showMessage("EditHere", tr("请在系统设置中授予辅助功能权限，图片识别仍可直接使用。"));
+            tray_.showMessage("picture-editing", tr("请在系统设置中授予辅助功能权限，图片识别仍可直接使用。"));
     });
 #endif
     menu->addSeparator();
     settingsAction_ = addTrayAction([this] { openSettings(); });
     settingsAction_->setObjectName("traySettings");
-    updatesAction_ = addTrayAction([this] { openSettings(true); });
-    updatesAction_->setObjectName("trayUpdates");
     menu->addSeparator();
     quitAction_ = addTrayAction([this] { quit(); });
     tray_.setContextMenu(menu);
@@ -124,19 +117,19 @@ Controller::Controller(QObject *parent, const AppSettings &settings, const QStri
         QString error;
         if (!hasSeenGuide(settingsFile_) && !markGuideSeen(&error, settingsFile_)) {
             diagnostics::write(diagnostics::Level::Error, "settings.guide", error);
-            tray_.showMessage("EditHere", tr("无法记录引导状态，下次启动时可能再次显示。\n") + error);
+            tray_.showMessage("picture-editing", tr("无法记录引导状态，下次启动时可能再次显示。\n") + error);
         }
     });
-    connect(&editor_, &Editor::toolbarSettingsRequested,this,[this] { openSettings(false,true); });
+    connect(&editor_, &Editor::toolbarSettingsRequested, this, [this] { openSettings(true); });
     connect(&editor_, &Editor::settingsRequested, this, [this] { openSettings(); });
-    connect(&editor_, &Editor::aiSettingsRequested, this, [this] { openSettingsDialog(false, false, nullptr, true); });
+    connect(&editor_, &Editor::aiSettingsRequested, this, [this] { openSettingsDialog(false, true); });
     connect(&editor_, &Editor::aiPreferencesChanged, this, [this](const QString &providerId, const QString &systemPrompt) {
         settings_.aiProviderId = providerId;
         settings_.aiSystemPrompt = systemPrompt;
         QString error;
         if (!saveSettings(settings_, &error, settingsFile_)) {
             diagnostics::write(diagnostics::Level::Error, "settings.persist", error);
-            tray_.showMessage("EditHere", tr("设置未能保存：") + error);
+            tray_.showMessage("picture-editing", tr("设置未能保存：") + error);
         }
     });
     connect(&editor_, &Editor::preferencesChanged, this, [this] {
@@ -147,7 +140,7 @@ Controller::Controller(QObject *parent, const AppSettings &settings, const QStri
         QString error;
         if (!saveSettings(settings_, &error, settingsFile_)) {
             diagnostics::write(diagnostics::Level::Error, "settings.persist", error);
-            tray_.showMessage("EditHere", tr("设置未能保存：") + error);
+            tray_.showMessage("picture-editing", tr("设置未能保存：") + error);
         }
     });
     connect(&editor_, &Editor::exportPreferencesChanged, this, [this](ImageExportMode mode, bool copyTextWithImage) {
@@ -156,7 +149,7 @@ Controller::Controller(QObject *parent, const AppSettings &settings, const QStri
         QString error;
         if (!saveSettings(settings_, &error, settingsFile_)) {
             diagnostics::write(diagnostics::Level::Error, "settings.persist", error);
-            tray_.showMessage("EditHere", tr("设置未能保存：") + error);
+            tray_.showMessage("picture-editing", tr("设置未能保存：") + error);
         }
     });
     connect(&editor_, &Editor::regionOcrPreferenceChanged, this, [this](bool enabled) {
@@ -164,16 +157,16 @@ Controller::Controller(QObject *parent, const AppSettings &settings, const QStri
         QString error;
         if (!saveSettings(settings_, &error, settingsFile_)) {
             diagnostics::write(diagnostics::Level::Error, "settings.persist", error);
-            tray_.showMessage("EditHere", tr("设置未能保存：") + error);
+            tray_.showMessage("picture-editing", tr("设置未能保存：") + error);
         }
     });
     if (!shortcut_.start(settings_.shortcuts.value("capture"))) {
         diagnostics::write(diagnostics::Level::Warning, "shortcuts.register", shortcut_.lastError());
-        tray_.showMessage("EditHere", tr("截图快捷键未能注册，请右键托盘打开设置修改。"));
+        tray_.showMessage("picture-editing", tr("截图快捷键未能注册，请右键托盘打开设置修改。"));
     }
     if (!annotateShortcut_.start(settings_.shortcuts.value("annotate"))) {
         diagnostics::write(diagnostics::Level::Warning, "shortcuts.annotate.register", annotateShortcut_.lastError());
-        tray_.showMessage("EditHere", tr("新建批注快捷键未能注册，请右键托盘打开设置修改。"));
+        tray_.showMessage("picture-editing", tr("新建批注快捷键未能注册，请右键托盘打开设置修改。"));
     }
 }
 void Controller::trayActivated(QSystemTrayIcon::ActivationReason reason) {
@@ -211,7 +204,6 @@ void Controller::runTrayAction(const QString &id) {
 void Controller::showCurrentWindow() {
     trayClickTimer_.stop();
     if (capturing_ || QApplication::activeModalWidget()) return;
-    scheduleStartupUpdate();
     if (auto menu = tray_.contextMenu()) menu->close();
     // Showing an empty editor must not enter activate()'s capture fallback or
     // openEmpty()'s document replacement path.
@@ -226,7 +218,6 @@ void Controller::retranslate() {
     if (openAction_) openAction_->setText(tr("打开图片或项目"));
     if (accessibilityAction_) accessibilityAction_->setText(tr("启用系统元素识别"));
     if (settingsAction_) settingsAction_->setText(tr("设置…"));
-    if (updatesAction_) updatesAction_->setText(tr("检查更新…"));
     if (quitAction_) quitAction_->setText(tr("退出"));
     updateTrayShortcut();
 }
@@ -236,14 +227,13 @@ void Controller::updateTrayShortcut() {
     const auto annotateLabel = settings_.shortcuts.value("annotate").toString(QKeySequence::NativeText);
     annotateAction_->setText(annotateLabel.isEmpty() ? tr("新建批注（空窗口）")
                                                   : tr("新建批注（空窗口）") + "    " + annotateLabel);
-    const auto brand = tr("EditHere · 改这里");
+    const auto brand = tr("picture-editing");
     tray_.setToolTip(label.isEmpty() ? brand : brand + " · " + label);
 }
 void Controller::openAnnotation() {
     trayClickTimer_.stop();
     if (capturing_ || QApplication::activeModalWidget())
         return;
-    scheduleStartupUpdate();
     if (auto menu = tray_.contextMenu())
         menu->close();
     editor_.openEmpty();
@@ -259,19 +249,17 @@ void Controller::openFromTray() {
     QTimer::singleShot(0, this, [this] {
         if (capturing_ || QApplication::activeModalWidget())
             return;
-        scheduleStartupUpdate();
         editor_.openFile();
         if (guidePending_ && editor_.hasDocument()) showGuide();
     });
 }
-void Controller::openSettings(bool updates, bool toolbar) {
-    openSettingsDialog(updates, toolbar);
+void Controller::openSettings(bool toolbar) {
+    openSettingsDialog(toolbar);
 }
-    void Controller::openSettingsDialog(bool updates, bool toolbar, const UpdateChecker::Result *release, bool ai) {
-        trayClickTimer_.stop();
+void Controller::openSettingsDialog(bool toolbar, bool ai) {
+    trayClickTimer_.stop();
     if (capturing_ || QApplication::activeModalWidget())
         return;
-    scheduleStartupUpdate();
     if (auto menu = tray_.contextMenu())
         menu->close();
     const auto activeShortcut = shortcut_.sequence();
@@ -284,40 +272,16 @@ void Controller::openSettings(bool updates, bool toolbar) {
     if (startupReadError.isEmpty())
         draft.launchAtLogin = registered;
     SettingsDialog dialog(draft, &editor_);
-    dialog.setUpdateSourceHandler([this](const QString &source) {
-        auto next = settings_;
-        next.updateSource = source;
-        QString error;
-        if (!saveSettings(next, &error, settingsFile_)) return error;
-        settings_.updateSource = source;
-        pendingStartupUpdate_.reset();
-        if (auto checker = findChild<UpdateChecker *>("startupUpdateChecker")) {
-            checker->cancelCheck();
-            checker->deleteLater();
-        }
-        return QString();
-    });
-    const auto unavailableNotice = tr("当前桌面不支持全局快捷键。设置仍可保存；请使用托盘菜单，或在系统快捷键设置中绑定 EditHere --capture。");
+    const auto unavailableNotice = tr("当前桌面不支持全局快捷键。设置仍可保存；请使用托盘菜单，或在系统快捷键设置中绑定 picture-editing --capture。");
     if (shortcut_.unavailable() || annotateShortcut_.unavailable())
         dialog.setGlobalShortcutNotice(unavailableNotice);
-    dialog.setUpdatePreparationHandler([this] {
-        // Never discard an active agent session to make room for an update.
-        // allowReplace also commits inline edits and offers Save/Discard/Cancel.
-        return editor_.allowReplace();
-    });
-    bool updateStarted = false;
-    connect(&dialog, &SettingsDialog::updateInstallStarted, &dialog, [&] { updateStarted = true; });
     dialog.setLaunchAtLoginNotice(startupReadError.isEmpty() ? launchAtLoginNotice() : startupReadError);
     // A language switch inside the dialog is applied live; the tray menu is not a
     // top-level widget, so it has to rebuild its own labels here.
     connect(&dialog, &SettingsDialog::languageApplied, this, &Controller::retranslate);
     bool guideRequested = false;
     connect(&dialog, &SettingsDialog::guideRequested, &dialog, [&] { guideRequested = true; });
-    if (release)
-        dialog.offerUpdate(*release);
-    else if (updates)
-        dialog.showUpdates(true);
-    else if (toolbar)
+    if (toolbar)
         dialog.showToolbar();
     else if (ai)
         dialog.showAi();
@@ -327,7 +291,7 @@ void Controller::openSettings(bool updates, bool toolbar) {
             return error;
         const auto previousLanguage = settings_.language;
         if (!installLanguage(next.language))
-            return tr("界面语言加载失败，请重新安装 EditHere。");
+            return tr("界面语言加载失败，请重新安装 picture-editing。");
         QString startupError;
         const bool wasRegistered = launchAtLoginEnabled(&startupError);
         if (!startupError.isEmpty())
@@ -382,27 +346,19 @@ void Controller::openSettings(bool updates, bool toolbar) {
         return {};
     });
     const bool accepted = dialog.exec() == QDialog::Accepted;
-    if (updateStarted) {
-        tray_.hide();
-        // The user has confirmed, and the maintenance worker has validated and
-        // prepared the update. Its ACK allows it to wait for this process to exit.
-        // Do not run the close-to-tray path or ask the same question a second time.
-        QCoreApplication::exit(0);
-        return;
-    }
     if (!accepted) {
         if (!shortcut_.start(activeShortcut))
-            tray_.showMessage("EditHere", tr("截图快捷键未能恢复，请在设置中更换组合键。"));
+            tray_.showMessage("picture-editing", tr("截图快捷键未能恢复，请在设置中更换组合键。"));
         if (!annotateShortcut_.start(activeAnnotateShortcut))
-            tray_.showMessage("EditHere", tr("新建批注快捷键未能恢复，请在设置中更换组合键。"));
+            tray_.showMessage("picture-editing", tr("新建批注快捷键未能恢复，请在设置中更换组合键。"));
     }
     if (accepted) {
         if (shortcutsUnavailable) {
             diagnostics::write(diagnostics::Level::Warning, "settings.shortcuts", unavailableNotice);
-            tray_.showMessage("EditHere", unavailableNotice);
+            tray_.showMessage("picture-editing", unavailableNotice);
         }
         const auto notice = launchAtLoginNotice();
-        if (!notice.isEmpty()) tray_.showMessage(tr("EditHere 开机自启"), notice);
+        if (!notice.isEmpty()) tray_.showMessage(tr("picture-editing 开机自启"), notice);
     }
     if (guideRequested)
         showGuide();
@@ -417,8 +373,6 @@ void Controller::showGuide() {
     editor_.showGuide();
 }
 void Controller::start(bool demo, const QString &path, bool background, bool firstUse) {
-    if (!background)
-        scheduleStartupUpdate();
 #ifdef Q_OS_MACOS
     if (!tray_.isVisible())
         editor_.show();
@@ -455,113 +409,6 @@ void Controller::start(bool demo, const QString &path, bool background, bool fir
         }
     }
 }
-void Controller::scheduleStartupUpdate() {
-    if (!agentSessionId_.isEmpty())
-        return;
-    if (!installationReceiptChecked_) {
-        installationReceiptChecked_ = true;
-        QTimer::singleShot(3000, this, &Controller::readInstallationReceipt);
-    }
-    if (startupUpdateChecked_ || !settings_.checkUpdatesOnStartup)
-        return;
-    startupUpdateChecked_ = true;
-    auto checker = new UpdateChecker(this);
-    checker->setObjectName("startupUpdateChecker");
-    checker->setSourcePreference(settings_.updateSource);
-    connect(checker, &UpdateChecker::finished, this, [this, checker] {
-        startupUpdateFinished(checker->lastResult());
-        checker->deleteLater();
-    });
-    QTimer::singleShot(3000, checker, &UpdateChecker::check);
-}
-void Controller::startupUpdateFinished(const UpdateChecker::Result &result) {
-    if (result.status != UpdateChecker::Available || !settings_.checkUpdatesOnStartup)
-        return;
-    pendingStartupUpdate_ = result;
-    presentStartupUpdate();
-}
-void Controller::presentStartupUpdate() {
-    if (!pendingStartupUpdate_)
-        return;
-    if (!settings_.checkUpdatesOnStartup) {
-        pendingStartupUpdate_.reset();
-        return;
-    }
-    if (capturing_ || !agentSessionId_.isEmpty() || QApplication::activeModalWidget() || editor_.guideActive()) {
-        QTimer::singleShot(500, this, &Controller::presentStartupUpdate);
-        return;
-    }
-    const auto release = std::move(*pendingStartupUpdate_);
-    pendingStartupUpdate_.reset();
-    QMessageBox prompt(QMessageBox::Information, tr("EditHere 更新"),
-                       tr("发现新版本 %1。").arg(release.tagName), QMessageBox::NoButton, &editor_);
-    prompt.setObjectName("startupUpdatePrompt");
-    auto update = prompt.addButton(tr("查看更新"), QMessageBox::AcceptRole);
-    auto skip = prompt.addButton(tr("跳过"), QMessageBox::RejectRole);
-    prompt.setDefaultButton(skip);
-    prompt.setEscapeButton(skip);
-    prompt.exec();
-    if (prompt.clickedButton() == update)
-        openSettingsDialog(true, false, &release);
-}
-void Controller::readInstallationReceipt() {
-    // An explicit settings file keeps test/development instances isolated from
-    // the normal application's persistent installer result.
-    const auto path = settingsFile_.isEmpty()
-                          ? UpdateChecker::installationResultPath()
-                          : QDir(QFileInfo(settingsFile_).absolutePath()).filePath("installer-results/last.json");
-    QFile file(path);
-    if (path.isEmpty() || !file.open(QIODevice::ReadOnly) || file.size() > 65536)
-        return;
-    const auto document = QJsonDocument::fromJson(file.readAll());
-    if (!document.isObject())
-        return;
-    const auto receipt = document.object();
-    if (UpdateChecker::installationResultMessage(receipt, QCoreApplication::applicationDirPath(),
-                                                  QCoreApplication::applicationVersion()).isEmpty())
-        return;
-    const auto settingsPath = settingsFile_.isEmpty()
-                                  ? QDir(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation))
-                                        .filePath("settings.ini") : settingsFile_;
-    QSettings persisted(settingsPath, QSettings::IniFormat);
-    if (persisted.value("updates/seenInstallerResult").toString() == receipt.value("id").toString())
-        return;
-    pendingInstallationReceipt_ = receipt;
-    presentInstallationReceipt();
-}
-void Controller::presentInstallationReceipt() {
-    if (pendingInstallationReceipt_.isEmpty())
-        return;
-    if (capturing_ || !agentSessionId_.isEmpty() || QApplication::activeModalWidget() || editor_.guideActive()) {
-        QTimer::singleShot(500, this, &Controller::presentInstallationReceipt);
-        return;
-    }
-    const auto receipt = std::move(pendingInstallationReceipt_);
-    pendingInstallationReceipt_ = {};
-    const auto message = UpdateChecker::installationResultMessage(receipt, QCoreApplication::applicationDirPath(),
-                                                                  QCoreApplication::applicationVersion());
-    QMessageBox prompt(QMessageBox::Warning, tr("EditHere 安装结果"), message, QMessageBox::Ok, &editor_);
-    prompt.setObjectName("installationResultPrompt");
-    QStringList details;
-    if (const auto value = receipt.value("log").toString(); !value.isEmpty())
-        details.append(tr("安装日志：%1").arg(value));
-    if (const auto value = receipt.value("journal").toString(); !value.isEmpty())
-        details.append(tr("事务记录：%1").arg(value));
-    if (const auto value = receipt.value("recovery").toString(); !value.isEmpty())
-        details.append(tr("恢复目录：%1").arg(value));
-    if (const auto value = receipt.value("stage").toString(); !value.isEmpty())
-        details.append(tr("暂存目录：%1").arg(value));
-    if (!details.isEmpty()) prompt.setDetailedText(details.join('\n'));
-    prompt.exec();
-    const auto settingsPath = settingsFile_.isEmpty()
-                                  ? QDir(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation))
-                                        .filePath("settings.ini") : settingsFile_;
-    QSettings persisted(settingsPath, QSettings::IniFormat);
-    persisted.setValue("updates/seenInstallerResult", receipt.value("id").toString());
-    persisted.sync();
-    if (persisted.status() != QSettings::NoError)
-        diagnostics::write(diagnostics::Level::Warning, "updates.receipt", "Could not persist installer result acknowledgement.");
-}
 void Controller::raiseEditor() {
     if (!editor_.hasDocument())
         return;
@@ -573,7 +420,6 @@ void Controller::raiseEditor() {
 }
 void Controller::activate() {
     trayClickTimer_.stop();
-    scheduleStartupUpdate();
     if (guidePending_) {
         showGuide();
         return;
@@ -584,13 +430,11 @@ void Controller::activate() {
         capture();
 }
 void Controller::capture() {
-    scheduleStartupUpdate();
     beginCapture(false);
 }
 void Controller::beginCapture(bool fromTray) {
+    Q_UNUSED(fromTray);
     trayClickTimer_.stop();
-    if (fromTray)
-        scheduleStartupUpdate();
     if (!agentSessionId_.isEmpty()) { activate(); return; }
     if (capturing_ || QApplication::activeModalWidget())
         return;
@@ -1342,7 +1186,7 @@ void Controller::exportScrollCapture(int action) {
         if (action != 1) return;
         if (!scrollRun_.paused) pauseScrollCapture(tr("采集已暂停，正在保存长截图。"));
         const QString folder = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
-        const QString filename = QStringLiteral("EditHere-%1.png")
+        const QString filename = QStringLiteral("picture-editing-%1.png")
             .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss-zzz")));
         QString path = QDir(folder).filePath(filename);
         if (scrollShade_) scrollShade_->hide();
@@ -1360,7 +1204,7 @@ void Controller::exportScrollCapture(int action) {
             if (scrollProgress_) scrollProgress_->setNotice(error.isEmpty() ? tr("无法创建保存目录。") : error);
             return;
         }
-        tray_.showMessage(QStringLiteral("EditHere"), tr("已保存 %1").arg(path));
+        tray_.showMessage(QStringLiteral("picture-editing"), tr("已保存 %1").arg(path));
         clearOverlays();
         restoreAfterCapture();
         return;
@@ -1496,7 +1340,7 @@ void Controller::stepHistory(int delta) {
         if (picture.isNull()) {
             // A capture that has since left the cache is skipped rather than shown as
             // an empty window.
-            tray_.showMessage(QStringLiteral("EditHere"), tr("这张截图已经不在缓存里了。"));
+            tray_.showMessage(QStringLiteral("picture-editing"), tr("这张截图已经不在缓存里了。"));
             return;
         }
     }
@@ -1512,15 +1356,15 @@ void Controller::rememberCaptureStyle(const CaptureStyle &style) {
     QString error;
     if (!saveSettings(settings_, &error, settingsFile_)) {
         diagnostics::write(diagnostics::Level::Error, "settings.capture_style", error);
-        tray_.showMessage(QStringLiteral("EditHere"), error);
+        tray_.showMessage(QStringLiteral("picture-editing"), error);
         return;
     }
-    tray_.showMessage(QStringLiteral("EditHere"), tr("已记住这个样式，以后每次截图都从这里开始。"));
+    tray_.showMessage(QStringLiteral("picture-editing"), tr("已记住这个样式，以后每次截图都从这里开始。"));
 }
 void Controller::openHistory(int index) {
     const QImage picture = history_.at(index);
     if (picture.isNull()) {
-        tray_.showMessage(QStringLiteral("EditHere"), tr("这张截图已经不在缓存里了。"));
+        tray_.showMessage(QStringLiteral("picture-editing"), tr("这张截图已经不在缓存里了。"));
         return;
     }
     clearOverlays();
@@ -1646,7 +1490,7 @@ bool Controller::saveImage(const QImage &image) {
         return false;
     const QString folder = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
     const QString suggested =
-        QDir(folder).filePath(QStringLiteral("EditHere-%1.png")
+        QDir(folder).filePath(QStringLiteral("picture-editing-%1.png")
                                   .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"))));
     const QString path = QFileDialog::getSaveFileName(
         &editor_, tr("保存图片"), suggested,
@@ -1654,7 +1498,7 @@ bool Controller::saveImage(const QImage &image) {
     if (path.isEmpty())
         return false;
     if (image.save(path)) {
-        tray_.showMessage("EditHere", tr("已保存 %1").arg(QFileInfo(path).fileName()));
+        tray_.showMessage("picture-editing", tr("已保存 %1").arg(QFileInfo(path).fileName()));
         return true;
     }
     diagnostics::write(diagnostics::Level::Error, "capture.save", "Image could not be written",
@@ -1755,7 +1599,7 @@ void Controller::quit() {
     trayClickTimer_.stop();
     const bool pendingSession = !agentSessionId_.isEmpty();
     if (pendingSession)
-        cancelAgentSession(agentSessionId_, "cancelled", "EditHere is exiting. No feedback was returned.");
+        cancelAgentSession(agentSessionId_, "cancelled", "picture-editing is exiting. No feedback was returned.");
     if (capturing_)
         cancelCapture();
     // The update flow and installers ask a tray-resident instance to exit, so the
@@ -1787,9 +1631,9 @@ QJsonObject Controller::handleAgentRequest(const QJsonObject &request) {
     if (command != "open" && command != "capture" && command != "annotate")
         return agentError("invalid_arguments", "Unsupported command.");
     if (!agentSessionId_.isEmpty() || capturing_ || QApplication::activeModalWidget())
-        return agentError("busy", "EditHere is busy with another request, capture or dialog.");
+        return agentError("busy", "picture-editing is busy with another request, capture or dialog.");
     if (editor_.hasUnsavedChanges())
-        return agentError("busy", "The current document has unsaved changes. Save or close it in EditHere, then retry.");
+        return agentError("busy", "The current document has unsaved changes. Save or close it in picture-editing, then retry.");
     if (command == "capture") {
         guidePending_ = false;
         // An Agent capture is not the user's first interactive desktop launch.

@@ -35,7 +35,7 @@ constexpr int kSlotCount = 5;
 Overlay::Overlay(ScreenFrame frame, QWidget *parent)
     : QWidget(parent), frame_(frame), liveFrame_(std::move(frame)) {
     setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
-    setWindowTitle(tr("EditHere · 选择截图区域"));
+    setWindowTitle(tr("picture-editing · 选择截图区域"));
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     setCursor(Qt::CrossCursor);
@@ -246,22 +246,33 @@ void Overlay::drawScene(QPainter &p, const QRectF &viewport) {
         p.drawRoundedRect(outline.adjusted(1, 1, -1, -1), std::max(0.0, radius - 1),
                           std::max(0.0, radius - 1));
     }
+    // Subtle luminous aurora outer glow + crisp cyan viewfinder border
+    p.setPen(QPen(QColor(34, 211, 238, 72), 4.5));
+    p.drawRoundedRect(outline, radius, radius);
     p.setPen(QPen(accent(), 2));
     p.drawRoundedRect(outline, radius, radius);
-    // The corners are where the region is resized, so they are shown, and
-    // they are round because a round handle reads as a handle rather than as a
-    // speck of dirt on the picture.
+    // Crisp viewfinder L-brackets at the four corners (matching the picture-editing icon)
     if (ready_) {
-        // The corners are where the region can be resized, so they are shown, and
-        // they are round because a round handle reads as a handle rather than as a
-        // speck of dirt on the picture.
-        p.setPen(QPen(Qt::white, 1));
-        p.setBrush(accent());
+        const double arm = std::min(16.0, std::min(outline.width(), outline.height()) * 0.22);
+        if (arm >= 5.0) {
+            p.setPen(QPen(QColor(235, 248, 255, 240), 2.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            const double l = outline.left(), r = outline.right(), t = outline.top(), b = outline.bottom();
+            p.drawLine(QPointF(l, t + arm), QPointF(l, t));
+            p.drawLine(QPointF(l, t), QPointF(l + arm, t));
+            p.drawLine(QPointF(r - arm, t), QPointF(r, t));
+            p.drawLine(QPointF(r, t), QPointF(r, t + arm));
+            p.drawLine(QPointF(l, b - arm), QPointF(l, b));
+            p.drawLine(QPointF(l, b), QPointF(l + arm, b));
+            p.drawLine(QPointF(r - arm, b), QPointF(r, b));
+            p.drawLine(QPointF(r, b), QPointF(r, b - arm));
+        }
+        p.setPen(QPen(Qt::white, 1.2));
+        p.setBrush(QColor(139, 92, 246));
         for (const auto &corner : {active.topLeft(), active.topRight(), active.bottomLeft(),
                                    active.bottomRight()}) {
             const QPointF centre = QPointF(double(corner.x()) * width() / frame_.image.width(),
                                            double(corner.y()) * height() / frame_.image.height());
-            p.drawEllipse(centre, 4.0, 4.0);
+            p.drawEllipse(centre, 3.8, 3.8);
         }
     }
 }

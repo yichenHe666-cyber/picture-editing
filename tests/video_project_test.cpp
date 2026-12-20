@@ -144,9 +144,9 @@ class VideoProjectTests : public QObject {
         const auto input = directory.filePath("input.edithere"); saveBytes(input, serializeVideoProject(project));
         const auto executable = QCoreApplication::applicationDirPath() +
 #ifdef Q_OS_WIN
-            "/edithere-cli.exe";
+            "/picture-editing-cli.exe";
 #else
-            "/edithere-cli";
+            "/picture-editing-cli";
 #endif
         const auto output = directory.filePath("feedback.json");
         const auto firstSidecar = directory.filePath("frame-" + project.frames[0].document.id + ".png");
@@ -505,9 +505,9 @@ class VideoProjectTests : public QObject {
         const auto input = directory.filePath("input.edithere");
         saveBytes(input, serializeVideoProject(project));
 #ifdef Q_OS_WIN
-        const auto executable = QCoreApplication::applicationDirPath() + "/edithere-cli.exe";
+        const auto executable = QCoreApplication::applicationDirPath() + "/picture-editing-cli.exe";
 #else
-        const auto executable = QCoreApplication::applicationDirPath() + "/edithere-cli";
+        const auto executable = QCoreApplication::applicationDirPath() + "/picture-editing-cli";
 #endif
         for (const bool embed : {true, false}) {
             const auto output = directory.filePath(embed ? "embedded.json" : "without-images.json");

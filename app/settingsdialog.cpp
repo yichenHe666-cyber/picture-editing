@@ -5,7 +5,6 @@
 #include "i18n.h"
 #include "ocr.h"
 #include "ui.h"
-#include "updatechecker.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QApplication>
@@ -21,9 +20,12 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
+#include <QPainter>
+#include <QPaintEvent>
 #include <QProgressBar>
 #include <QPointer>
 #include <QPushButton>
+#include <QRadialGradient>
 #include <QResizeEvent>
 #include <QScreen>
 #include <QScrollArea>
@@ -37,23 +39,7 @@
 #include <QUrl>
 #include <QVBoxLayout>
 namespace h2d {
-namespace {
-bool installedCopy() {
-#ifdef Q_OS_WIN
-    QSettings reg("HKEY_CURRENT_USER\\Software\\EditHere\\Installer", QSettings::NativeFormat);
-    const QString registered = QFileInfo(reg.value("InstallDir").toString()).canonicalFilePath();
-    return !registered.isEmpty() && registered.compare(
-        QFileInfo(QCoreApplication::applicationDirPath()).canonicalFilePath(), Qt::CaseInsensitive) == 0;
-#else
-    return false;
-#endif
-}
-#ifdef Q_OS_WIN
-constexpr bool windowsUpdates = true;
-#else
-constexpr bool windowsUpdates = false;
-#endif
-}
+
 SettingsDialog::SettingsDialog(const AppSettings &settings, QWidget *parent, AiCredentials *credentials) : QDialog(parent) {
     setObjectName("settingsDialog");
     const auto screen = parent ? parent->screen() : QGuiApplication::primaryScreen();
@@ -71,16 +57,26 @@ SettingsDialog::SettingsDialog(const AppSettings &settings, QWidget *parent, AiC
     auto sidebarLayout = new QVBoxLayout(sidebar_);
     sidebarLayout->setContentsMargins(12, 24, 12, 20);
     sidebarLayout->setSpacing(12);
+    auto identityRow = new QHBoxLayout;
+    identityRow->setContentsMargins(10, 0, 10, 0);
+    identityRow->setSpacing(10);
+    auto sidebarLogo = new QLabel(sidebar_);
+    sidebarLogo->setObjectName("settingsLogo");
+    sidebarLogo->setFixedSize(28, 28);
+    sidebarLogo->setPixmap(QPixmap(QStringLiteral(":/brand/picture-editing-64.png"))
+                               .scaled(28, 28, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    identityRow->addWidget(sidebarLogo, 0, Qt::AlignVCenter);
     auto identity = new QVBoxLayout;
-    identity->setContentsMargins(12, 0, 12, 0);
-    identity->setSpacing(4);
-    sidebarBrand_ = new QLabel("EditHere", sidebar_);
+    identity->setContentsMargins(0, 0, 0, 0);
+    identity->setSpacing(2);
+    sidebarBrand_ = new QLabel("picture-editing", sidebar_);
     sidebarBrand_->setObjectName("settingsBrand");
     sidebarTitle_ = new QLabel(sidebar_);
     sidebarTitle_->setObjectName("settingsTitle");
     identity->addWidget(sidebarBrand_);
     identity->addWidget(sidebarTitle_);
-    sidebarLayout->addLayout(identity);
+    identityRow->addLayout(identity, 1);
+    sidebarLayout->addLayout(identityRow);
     navigation_ = new QWidget(sidebar_);
     navigation_->setObjectName("settingsNavigation");
     sidebarLayout->addWidget(navigation_);
@@ -419,48 +415,6 @@ SettingsDialog::SettingsDialog(const AppSettings &settings, QWidget *parent, AiC
     license->setTextFormat(Qt::RichText);
     license->setOpenExternalLinks(true);
     aboutLayout->addWidget(license);
-    checkUpdatesOnStartup_ = new QCheckBox(aboutContent);
-    checkUpdatesOnStartup_->setObjectName("checkUpdatesOnStartup");
-    aboutLayout->addWidget(checkUpdatesOnStartup_);
-    auto sourceRow = new QHBoxLayout;
-    auto sourceLabel = new QLabel(aboutContent);
-    sourceLabel->setObjectName("updateSourceLabel");
-    updateSource_ = new QComboBox(aboutContent);
-    updateSource_->setObjectName("updateSource");
-    updateSource_->addItem(QString(), "auto");
-    updateSource_->addItem("AtomGit", "atomgit");
-    updateSource_->addItem("GitHub", "github");
-    updateSource_->addItem("Gitee", "gitee");
-    sourceLabel->setBuddy(updateSource_);
-    sourceRow->addWidget(sourceLabel);
-    sourceRow->addWidget(updateSource_, 1);
-    aboutLayout->addLayout(sourceRow);
-    auto sourceHint = mutedLabel({}, aboutContent);
-    sourceHint->setObjectName("updateSourceHint");
-    sourceHint->setWordWrap(true);
-    aboutLayout->addWidget(sourceHint);
-    auto status = new QLabel(aboutContent);
-    status->setObjectName("updateStatus");
-    status->setWordWrap(true);
-    status->setTextFormat(Qt::PlainText);
-    aboutLayout->addWidget(status);
-    auto check = textButton({}, true, aboutContent);
-    check->setObjectName("checkUpdates");
-    auto releases = textButton({}, false, aboutContent);
-    releases->setObjectName("openReleases");
-    auto cancelUpdate = textButton({}, false, aboutContent);
-    cancelUpdate->setObjectName("cancelUpdate");
-    cancelUpdate->hide();
-    auto updateActions = new QHBoxLayout;
-    updateActions->addWidget(check);
-    updateActions->addWidget(releases);
-    updateActions->addWidget(cancelUpdate);
-    updateActions->addStretch();
-    aboutLayout->addLayout(updateActions);
-    auto progressBar = new QProgressBar(aboutContent);
-    progressBar->setObjectName("updateProgress");
-    progressBar->setVisible(false);
-    aboutLayout->addWidget(progressBar);
     auto feedback = mutedLabel({}, aboutContent);
     feedback->setObjectName("aboutFeedback");
     feedback->setWordWrap(true);
@@ -518,12 +472,12 @@ SettingsDialog::SettingsDialog(const AppSettings &settings, QWidget *parent, AiC
         note->setObjectName("authorNoteDialog");
         note->setAttribute(Qt::WA_DeleteOnClose);
         note->setWindowModality(Qt::WindowModal);
-        note->setWindowTitle(tr("作者留言"));
+        note->setWindowTitle(tr("关于 picture-editing"));
         note->setFixedWidth(520);
         auto layout = new QVBoxLayout(note);
         layout->setContentsMargins(24, 22, 24, 20);
         layout->setSpacing(16);
-        auto heading = new QLabel(tr("作者留言"), note);
+        auto heading = new QLabel(tr("关于 picture-editing"), note);
         heading->setObjectName("authorNoteHeading");
         layout->addWidget(heading);
         auto text = new QLabel(note);
@@ -531,14 +485,8 @@ SettingsDialog::SettingsDialog(const AppSettings &settings, QWidget *parent, AiC
         text->setWordWrap(true);
         text->setTextFormat(Qt::PlainText);
         text->setTextInteractionFlags(Qt::TextSelectableByMouse);
-        text->setText(tr("我是印迹，学生个人开发者。\n\n"
-                         "做它的原因很直接：Vibe Coding 时 AI 像一台许愿机，一句话就能变出能跑的界面；"
-                         "可一旦要改细节，想法很清楚，但要表达就很困难。于是我想，能不能把需求直接标在图上——"
-                         "哪一块、多大、往哪挪，让想法先被看见，再被实现。EditHere 就是这个想法的产物。\n\n"
-                         "最近在忙秋招，更新会慢一些，但不会停，很多设想中的功能也在逐步实现。"
-                         "我希望能从 EditHere 出发，挖掘更多人与 AI 交互的创新工具，开发最好的人机交互软件！\n\n"
-                         "如果你觉得它有用，欢迎在 GitHub 点一个 Star，这对我很重要，或把遇到的问题提给我。"
-                         "感谢使用它的你。"));
+        text->setText(tr("picture-editing 是一款基于 C++20 与 Qt6 的 Windows 桌面截图、批注与视觉修改工具。\n\n"
+                         "支持区域截图、长截图拼接、本地 WinRT OCR 文字识别、视觉元素检测、图文批注与结构化 JSON 反馈导出。"));
         layout->addWidget(text);
         auto actions = new QHBoxLayout;
         auto close = textButton(tr("关闭"), true, note);
@@ -550,92 +498,6 @@ SettingsDialog::SettingsDialog(const AppSettings &settings, QWidget *parent, AiC
         note->adjustSize();
         note->show();
     });
-    updater_ = new UpdateChecker(this);
-    connect(updateSource_, &QComboBox::currentIndexChanged, this, [this, status, releases] {
-        const auto source = updateSource_->currentData().toString();
-        if (source == activeUpdateSource_) return;
-        const auto problem = updateSourceHandler_ ? updateSourceHandler_(source) : QString();
-        if (!problem.isEmpty()) {
-            const QSignalBlocker blocker(updateSource_);
-            updateSource_->setCurrentIndex(updateSource_->findData(activeUpdateSource_));
-            status->setText(problem);
-            return;
-        }
-        const bool recheck = updater_->busy() || !updateResult_.tagName.isEmpty();
-        activeUpdateSource_ = source;
-        updater_->setSourcePreference(source);
-        updateResult_ = {UpdateChecker::Failed, {}, {}, {}, {}, {}, {}, {}};
-        releases->setProperty("updateAvailable", false);
-        releases->setProperty("automaticUpdate", false);
-        releases->setProperty("releaseUrl", UpdateChecker::releasesUrl(UpdateChecker::preferredSource(source)));
-        releases->setText(tr("打开发布页"));
-        findChild<QPushButton *>("checkUpdates")->setEnabled(true);
-        status->setText(tr("更新源已保存。"));
-        if (recheck) showUpdates(true);
-    });
-    connect(cancelUpdate, &QPushButton::clicked, updater_, &UpdateChecker::cancelDownload);
-    connect(check, &QPushButton::clicked, this, [this, status, check] {
-        if (updater_->downloading()) return;
-        status->setText(tr("正在检查更新…"));
-        check->setEnabled(false);
-        updater_->check();
-    });
-    connect(updater_, &UpdateChecker::finished, this, [this] { offerUpdate(updater_->lastResult()); });
-    connect(releases, &QPushButton::clicked, this, [this, releases, status, progressBar, cancelUpdate] {
-        if (releases->property("updateAvailable").toBool()) {
-            const auto &result = updateResult_;
-            const bool isInstaller = installedCopy();
-            if (!UpdateChecker::canAutoInstall(result, isInstaller, windowsUpdates)) {
-                if (!QDesktopServices::openUrl(result.url))
-                    status->setText(tr("无法打开浏览器，请访问：%1").arg(result.url.toString()));
-                return;
-            }
-            status->setText(tr("正在下载安装器…"));
-            releases->setEnabled(false);
-            updateSource_->setEnabled(false);
-            findChild<QPushButton *>("checkUpdates")->setEnabled(false);
-            progressBar->setVisible(true);
-            progressBar->setRange(0, 100);
-            progressBar->setValue(0);
-            cancelUpdate->show();
-            updater_->downloadAndInstall(result.installer, result.installerHash, isInstaller, result.tagName,
-                                         result.installerSignature);
-        } else {
-            const auto url = releases->property("releaseUrl").toUrl();
-            const auto releaseUrl = url.isEmpty()
-                ? UpdateChecker::releasesUrl(UpdateChecker::preferredSource(activeUpdateSource_)) : url;
-            if (!QDesktopServices::openUrl(releaseUrl))
-                status->setText(tr("无法打开浏览器，请访问：%1").arg(releaseUrl.toString()));
-        }
-    });
-    connect(updater_, &UpdateChecker::downloadProgress, this,
-            [progressBar](qint64 received, qint64 total) {
-                if (total > 0) {
-                    progressBar->setRange(0, 100);
-                    progressBar->setValue(static_cast<int>(received * 100 / total));
-                } else {
-                    progressBar->setRange(0, 0);
-                }
-            });
-    connect(updater_, &UpdateChecker::installerPreparing, this, [this, status, progressBar] {
-        status->setText(tr("正在检查安装条件并准备更新，当前工作将保留到安装器就绪。"));
-        progressBar->setRange(0, 0);
-    });
-    connect(updater_, &UpdateChecker::installStarted, this, [this] {
-        // Updating is not saving the settings draft. Restore the live preview,
-        // and let the controller own the already-confirmed application exit.
-        reject();
-        emit updateInstallStarted();
-    });
-    connect(updater_, &UpdateChecker::installFailed, this,
-            [this, status, releases, progressBar, cancelUpdate](const QString &message) {
-                status->setText(message);
-                releases->setEnabled(true);
-                updateSource_->setEnabled(true);
-                findChild<QPushButton *>("checkUpdates")->setEnabled(true);
-                progressBar->setVisible(false);
-                cancelUpdate->hide();
-            });
     footer_ = new QWidget(content);
     footer_->setObjectName("settingsFooter");
     footer_->setAttribute(Qt::WA_StyledBackground);
@@ -697,7 +559,7 @@ void SettingsDialog::changeEvent(QEvent *event) {
         updateAppearance();
 }
 void SettingsDialog::retranslate() {
-    setWindowTitle(tr("EditHere 设置"));
+    setWindowTitle(tr("picture-editing 设置"));
     if (auto title = findChild<QLabel *>("settingsTitle"))
         title->setText(tr("设置"));
     if (shortcutGlobalLabel_)
@@ -712,7 +574,7 @@ void SettingsDialog::retranslate() {
             continue;
         input->setAccessibleName(definitions[i].label + tr("快捷键"));
         input->setToolTip(definitions[i].global ? tr("在其他应用中也可使用；清空则停用。")
-                                                : tr("在 EditHere 编辑窗口中使用；清空则停用。"));
+                                                : tr("在 picture-editing 编辑窗口中使用；清空则停用。"));
         if (auto field = input->findChild<QLineEdit *>())
             field->setPlaceholderText(tr("点击录制快捷键"));
     }
@@ -767,7 +629,7 @@ void SettingsDialog::retranslate() {
 #else
     findChild<QLabel *>("trayClickHint")->setText(tr("单击会等待系统双击间隔；菜单动作和快捷键立即响应。Linux 的双击支持取决于桌面托盘。"));
 #endif
-    launchAtLogin_->setText(tr("开机时启动 EditHere"));
+    launchAtLogin_->setText(tr("开机时启动 picture-editing"));
     launchAtLogin_->setToolTip(tr("请保留程序所在文件夹；移动后需重新设置。"));
     fitImageOnOpen_->setText(tr("打开图片时自动适应窗口"));
     fitImageOnOpen_->setToolTip(tr("关闭后以 100% 显示，仍可随时缩放或使用适应窗口。"));
@@ -831,18 +693,6 @@ void SettingsDialog::retranslate() {
     }
     if (auto license = findChild<QLabel *>("aboutLicense"))
         license->setText(tr("PolyForm Noncommercial License 1.0.0（详见 LICENSE 与 NOTICE）"));
-    checkUpdatesOnStartup_->setText(tr("启动时检查更新"));
-    findChild<QLabel *>("updateSourceLabel")->setText(tr("更新源"));
-    updateSource_->setItemText(0, tr("已禁用"));
-    findChild<QLabel *>("updateSourceHint")->setText(tr("远程更新检查已禁用。"));
-    if (auto status = findChild<QLabel *>("updateStatus"); status && status->text().isEmpty())
-        status->setText(tr("远程更新检查已禁用。"));
-    if (auto check = findChild<QPushButton *>("checkUpdates"))
-        check->setText(tr("检查更新"));
-    if (auto releases = findChild<QPushButton *>("openReleases"))
-        releases->setText(releases->property("automaticUpdate").toBool() ? tr("立即更新") : tr("打开发布页"));
-    if (auto cancelUpdate = findChild<QPushButton *>("cancelUpdate"))
-        cancelUpdate->setText(tr("取消"));
     if (auto feedback = findChild<QLabel *>("aboutFeedback"))
         feedback->clear();
     if (auto reset = findChild<QPushButton *>("settingsReset"))
@@ -862,7 +712,7 @@ void SettingsDialog::applyLanguage(LanguageMode mode) {
         return;
     if (!installLanguage(mode)) {
         diagnostics::write(diagnostics::Level::Error, "settings.language", "Interface translation could not be loaded");
-        error_->setText(tr("界面语言加载失败，请重新安装 EditHere。"));
+        error_->setText(tr("界面语言加载失败，请重新安装 picture-editing。"));
         error_->show();
         QSignalBlocker blocker(language_);
         language_->setCurrentIndex(language_->findData(static_cast<int>(appliedLanguage_)));
@@ -877,37 +727,12 @@ void SettingsDialog::applyLanguage(LanguageMode mode) {
 }
 void SettingsDialog::reject() {
     if (saving_) return;
-    updater_->cancelDownload();
     // Cancelling undoes the live language preview along with every other edit.
     applyLanguage(languageOnEntry_);
     QDialog::reject();
 }
 void SettingsDialog::done(int result) {
     if (!saving_) QDialog::done(result);
-}
-void SettingsDialog::showUpdates(bool checkNow) {
-    tabs_->setCurrentWidget(findChild<QWidget *>("settingsAboutPage"));
-    if (checkNow)
-        QTimer::singleShot(0, findChild<QPushButton *>("checkUpdates"), &QPushButton::click);
-}
-void SettingsDialog::offerUpdate(const UpdateChecker::Result &result, bool installNow) {
-    updateResult_ = result;
-    showUpdates();
-    findChild<QLabel *>("updateStatus")->setText(result.message);
-    findChild<QPushButton *>("checkUpdates")->setEnabled(true);
-    auto releases = findChild<QPushButton *>("openReleases");
-    releases->setProperty("updateAvailable", result.status == UpdateChecker::Available);
-    releases->setProperty("releaseUrl", result.url);
-    const bool automatic = UpdateChecker::canAutoInstall(result, installedCopy(), windowsUpdates);
-    if (windowsUpdates && result.status == UpdateChecker::Available && !automatic)
-        findChild<QLabel *>("updateStatus")->setText(result.message +
-            tr(" 此版本不满足可信安装条件，请前往发布页手动下载。"));
-    releases->setProperty("automaticUpdate", automatic);
-    releases->setText(automatic ? tr("立即更新") : tr("打开发布页"));
-    // Use the release already checked at startup, including its matched package
-    // and checksum; do not start a second GitHub/Gitee query.
-    if (installNow && result.status == UpdateChecker::Available)
-        QTimer::singleShot(0, releases, &QPushButton::click);
 }
 void SettingsDialog::showToolbar() {
     tabs_->setCurrentWidget(findChild<QWidget *>("settingsToolbarPage"));
@@ -924,12 +749,6 @@ void SettingsDialog::setGlobalShortcutNotice(const QString &notice) {
     globalShortcutNotice_->setVisible(!notice.isEmpty());
 }
 void SettingsDialog::setDraft(const AppSettings &settings) {
-    {
-        const QSignalBlocker blocker(updateSource_);
-        updateSource_->setCurrentIndex(updateSource_->findData(settings.updateSource));
-        activeUpdateSource_ = settings.updateSource;
-        updater_->setSourcePreference(settings.updateSource);
-    }
     aiPage_->setSettings(settings);
     captureStyle_ = settings.captureStyle;
     for (auto it = keys_.cbegin(); it != keys_.cend(); ++it)
@@ -952,7 +771,6 @@ void SettingsDialog::setDraft(const AppSettings &settings) {
     includeRecognizedText_->setChecked(settings.includeRecognizedText);
     includeWindowTitle_->setChecked(settings.includeWindowTitle);
     confirmBeforeDiscard_->setChecked(settings.confirmBeforeDiscard);
-    checkUpdatesOnStartup_->setChecked(settings.checkUpdatesOnStartup);
     feedbackDir_->setText(QDir::toNativeSeparators(settings.feedbackDir));
     scrollAxis_->setCurrentIndex(scrollAxis_->findData(static_cast<int>(settings.scrollAxis)));
     scrollAutoCrop_->setChecked(settings.scrollAutoCrop);
@@ -976,8 +794,6 @@ AppSettings SettingsDialog::settings() const {
     result.includeRecognizedText = includeRecognizedText_->isChecked();
     result.includeWindowTitle = includeWindowTitle_->isChecked();
     result.confirmBeforeDiscard = confirmBeforeDiscard_->isChecked();
-    result.checkUpdatesOnStartup = checkUpdatesOnStartup_->isChecked();
-    result.updateSource = updateSource_->currentData().toString();
     result.feedbackDir = QDir::fromNativeSeparators(feedbackDir_->text().trimmed());
     result.scrollAxis = static_cast<Qt::Orientation>(scrollAxis_->currentData().toInt());
     result.scrollAutoCrop = scrollAutoCrop_->isChecked();
@@ -996,9 +812,6 @@ AppSettings SettingsDialog::settings() const {
 }
 void SettingsDialog::setApplyHandler(std::function<QString(const AppSettings &)> handler) {
     apply_ = std::move(handler);
-}
-void SettingsDialog::setUpdatePreparationHandler(std::function<bool()> handler) {
-    updater_->setInstallConfirmation(std::move(handler));
 }
 void SettingsDialog::resizeEvent(QResizeEvent *event) {
     QDialog::resizeEvent(event);
@@ -1029,40 +842,95 @@ void SettingsDialog::updateNavigation() {
         const bool selected = tabs_->currentIndex() == i;
         button->setChecked(selected);
         button->setText(compact ? QString() : tabs_->tabText(i));
-        button->setIcon(glyph(navIcons[i], selected ? accent() : QColor()));
+        button->setIcon(glyph(navIcons[i], selected ? QColor(Qt::white) : QColor()));
     }
     pageTitle_->setText(tabs_->tabText(tabs_->currentIndex()));
     // AI has a title and introductory line of its own inside its scroll area.
     pageHeader_->setVisible(tabs_->currentIndex() != 7);
+}
+void SettingsDialog::paintEvent(QPaintEvent *) {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const QRectF r = rect();
+    const double span = std::max(r.width(), r.height());
+    if (isDarkTheme()) {
+        // Flowing deep-oceanic aurora background matching the picture-editing Settings design
+        p.fillRect(r, QColor("#0b1622"));
+        QRadialGradient tealAurora(r.width() * 0.62, r.height() * 0.14, span * 0.78);
+        tealAurora.setColorAt(0.0, QColor(20, 184, 166, 138));
+        tealAurora.setColorAt(0.45, QColor(6, 182, 212, 62));
+        tealAurora.setColorAt(1.0, Qt::transparent);
+        p.fillRect(r, tealAurora);
+
+        QRadialGradient violetAurora(r.width() * 0.18, r.height() * 0.68, span * 0.72);
+        violetAurora.setColorAt(0.0, QColor(139, 92, 246, 128));
+        violetAurora.setColorAt(0.45, QColor(124, 58, 237, 46));
+        violetAurora.setColorAt(1.0, Qt::transparent);
+        p.fillRect(r, violetAurora);
+
+        QRadialGradient bottomCyan(r.width() * 0.85, r.height() * 0.88, span * 0.55);
+        bottomCyan.setColorAt(0.0, QColor(34, 211, 238, 64));
+        bottomCyan.setColorAt(1.0, Qt::transparent);
+        p.fillRect(r, bottomCyan);
+
+        // Subtle ambient starlight specks across the aurora backdrop
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(235, 248, 255, 42));
+        const QPointF stars[] = {
+            {0.12, 0.22}, {0.28, 0.14}, {0.46, 0.28}, {0.72, 0.18}, {0.88, 0.34},
+            {0.34, 0.56}, {0.64, 0.48}, {0.82, 0.66}, {0.22, 0.82}, {0.54, 0.78}
+        };
+        for (const auto &s : stars)
+            p.drawEllipse(QPointF(r.width() * s.x(), r.height() * s.y()), 1.2, 1.2);
+    } else {
+        p.fillRect(r, QColor("#eaf4f8"));
+        QRadialGradient frostTeal(r.width() * 0.68, r.height() * 0.16, span * 0.75);
+        frostTeal.setColorAt(0.0, QColor(34, 211, 238, 56));
+        frostTeal.setColorAt(1.0, Qt::transparent);
+        p.fillRect(r, frostTeal);
+        QRadialGradient frostViolet(r.width() * 0.20, r.height() * 0.76, span * 0.68);
+        frostViolet.setColorAt(0.0, QColor(167, 139, 250, 48));
+        frostViolet.setColorAt(1.0, Qt::transparent);
+        p.fillRect(r, frostViolet);
+    }
 }
 void SettingsDialog::updateAppearance() {
     if (updatingAppearance_ || !sidebar_) return;
     updatingAppearance_ = true;
     const bool dark = isDarkTheme();
     const auto css = QString(R"(
-QDialog#settingsDialog { background:%1; font-size:13px; }
-QWidget#settingsSidebar { background:%2; border-right:1px solid %3; }
-QWidget#settingsContent, QTabWidget#settingsTabs::pane { background:%1; border:0; }
-QTabWidget#settingsTabs QWidget[settingsBody="true"] { background:%1; }
-QLabel#settingsBrand { font-size:18px; font-weight:600; }
-QLabel#settingsTitle, QLabel#settingsSidebarVersion { color:%4; font-size:12px; }
-QLabel#settingsPageTitle { font-size:24px; font-weight:600; }
-QWidget#settingsNavigation QPushButton[settingsNav="true"] { background:transparent; border:1px solid transparent; border-radius:7px; color:%4; padding:7px 12px; text-align:left; }
-QWidget#settingsNavigation QPushButton[settingsNav="true"]:hover { background:%5; color:%6; }
-QWidget#settingsNavigation QPushButton[settingsNav="true"]:checked { background:%7; color:%8; font-weight:600; }
-QWidget#settingsNavigation QPushButton[settingsNav="true"]:focus { border-color:%8; }
-QWidget#settingsNavigation QPushButton[compact="true"] { padding:7px 11px; }
-QWidget#settingsFooter { background:%1; border-top:1px solid %3; }
-QWidget#settingsFooter QPushButton[settingsQuiet="true"] { background:transparent; color:%4; padding:7px 8px; }
-QWidget#settingsFooter QPushButton[settingsQuiet="true"]:hover { background:%5; color:%6; }
-QWidget#settingsFooter QPushButton#settingsSave { padding:8px 19px; }
-QWidget#settingsDialog QLabel#settingsSection { font-size:13px; font-weight:600; }
-)").arg(dark ? "#23252b" : "#ffffff", dark ? "#1c1e23" : "#f6f7f9",
-        dark ? "#34363e" : "#e9eaee", dark ? "#a1a5b2" : "#727886",
-        dark ? "#2a2d35" : "#edeff3", dark ? "#ebedf3" : "#222631",
-        dark ? "#263750" : "#e8f1ff", accent().name());
+QDialog#settingsDialog { background:transparent; font-size:13px; }
+QWidget#settingsSidebar { background:%1; border-right:1px solid %2; }
+QWidget#settingsContent, QTabWidget#settingsTabs::pane, QTabWidget#settingsTabs > QStackedWidget, QTabWidget#settingsTabs > QWidget, QTabWidget#settingsTabs QWidget[settingsBody="true"], QDialog#settingsDialog QScrollArea, QDialog#settingsDialog QScrollArea > QWidget, QDialog#settingsDialog QScrollArea > QWidget > QWidget { background:transparent; border:0; }
+QLabel#settingsBrand { font-size:16px; font-weight:700; }
+QLabel#settingsTitle, QLabel#settingsSidebarVersion { color:%3; font-size:12px; }
+QLabel#settingsPageTitle { font-size:24px; font-weight:700; }
+QWidget#settingsNavigation QPushButton[settingsNav="true"] { background:transparent; border:1px solid transparent; border-radius:9px; color:%3; padding:8px 12px; text-align:left; }
+QWidget#settingsNavigation QPushButton[settingsNav="true"]:hover { background:%4; color:%5; }
+QWidget#settingsNavigation QPushButton[settingsNav="true"]:checked { background:%6; color:#ffffff; border:1px solid rgba(255,255,255,0.22); font-weight:600; }
+QWidget#settingsNavigation QPushButton[settingsNav="true"]:focus { border-color:%7; }
+QWidget#settingsNavigation QPushButton[compact="true"] { padding:8px 11px; }
+QWidget#settingsFooter { background:%8; border-top:1px solid %2; }
+QWidget#settingsFooter QPushButton[settingsQuiet="true"] { background:transparent; color:%3; padding:7px 8px; }
+QWidget#settingsFooter QPushButton[settingsQuiet="true"]:hover { background:%4; color:%5; }
+QWidget#settingsFooter QPushButton#settingsSave { padding:8px 20px; }
+QDialog#settingsDialog QGroupBox { background:%9; border:1px solid %2; border-radius:12px; margin-top:14px; padding:14px 12px 12px 12px; }
+QDialog#settingsDialog QLineEdit, QDialog#settingsDialog QKeySequenceEdit, QDialog#settingsDialog QComboBox, QDialog#settingsDialog QSpinBox { background:%9; border:1px solid %2; border-radius:8px; }
+QDialog#settingsDialog QKeySequenceEdit QLineEdit, QDialog#settingsDialog QSpinBox QLineEdit { background:transparent; border:0; border-radius:0; padding:0; }
+QDialog#settingsDialog QLabel#settingsSection { font-size:13px; font-weight:600; }
+)").arg(dark ? "rgba(13, 24, 38, 0.56)" : "rgba(235, 246, 252, 0.68)",
+        dark ? "rgba(148, 226, 245, 0.22)" : "rgba(14, 116, 144, 0.18)",
+        dark ? "#9cb8cc" : "#4a687d",
+        dark ? "rgba(255, 255, 255, 0.08)" : "rgba(8, 145, 178, 0.10)",
+        dark ? "#f0f8fc" : "#0f1f2b",
+        dark ? "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #22d3ee, stop:1 #a78bfa)"
+             : "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #0891b2, stop:1 #7c3aed)",
+        accent().name(),
+        dark ? "rgba(11, 21, 33, 0.54)" : "rgba(235, 246, 252, 0.68)",
+        dark ? "rgba(20, 36, 54, 0.56)" : "rgba(255, 255, 255, 0.72)");
     if (styleSheet() != css) setStyleSheet(css);
     updateNavigation();
+    update();
     updatingAppearance_ = false;
 }
 void SettingsDialog::setSaving(bool saving) {

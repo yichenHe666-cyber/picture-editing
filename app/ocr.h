@@ -8,13 +8,9 @@
 #include <QString>
 #include <QStringList>
 #include <QVector>
-#include <functional>
-#ifdef Q_OS_APPLE
 #include <QFutureWatcher>
+#include <functional>
 #include <optional>
-#endif
-class QProcess;
-class QTemporaryDir;
 namespace h2d {
 // One recognised line of text. The box is relative to the recognised image: the
 // four values are fractions of the image size with the origin in the top-left
@@ -120,24 +116,20 @@ bool parseTesseractTsv(const QByteArray &payload, const QRect &band, const QSize
 QString prepareOcrBridge(const QString &script, const QString &image, const QString &output,
                          const QString &language);
 
-#ifdef Q_OS_APPLE
-// Implemented in ocr_mac.mm with the Vision framework. Vision runs its request
-// synchronously, so the engine calls this from a worker thread.
-struct VisionOutcome {
+// Implemented in ocr_win.cpp through the in-process Windows.Media.Ocr WinRT ABI.
+struct WinRtOcrOutcome {
     bool ok = false;
     bool noEngine = false;
     QString language;
     QVector<OcrLine> lines;
     QString diagnostic; // Technical detail for the log, never shown on its own.
 };
-VisionOutcome visionRecognize(const QImage &image, const QString &preferred);
-QStringList visionLanguageTags();
-#endif
+WinRtOcrOutcome winrtOcrRecognize(const QImage &preparedImage, const QString &preferredTag);
+QStringList winrtOcrLanguageTags();
 
-// Reads the text in an image. The work happens in a helper process or on a worker
-// thread, so the call returns immediately; the callback runs once, on the thread
-// that started the work, unless cancelled. A new call replaces the previous
-// request. A synchronous native worker finishes before its replacement starts.
+// Reads the text in an image on a worker thread via Windows.Media.Ocr, so the
+// call returns immediately; the callback runs once on the caller's thread unless
+// cancelled. A new call replaces the previous request.
 class OcrEngine final : public QObject {
     Q_OBJECT
   public:
@@ -145,9 +137,7 @@ class OcrEngine final : public QObject {
     ~OcrEngine() override;
     // True when this build can read text on this system at all.
     static bool supported();
-    // Language tags the installed recogniser offers. Empty when it is missing or
-    // cannot be queried. On Windows this starts a helper process, so it is not
-    // something to call for every repaint.
+    // Language tags the installed Windows OCR recogniser offers.
     static QStringList availableLanguages();
     void recognize(const QImage &image, OcrLanguageMode language, OcrCallback callback);
     bool busy() const;
@@ -161,24 +151,11 @@ class OcrEngine final : public QObject {
     OcrResult failure(OcrFailure kind, const QString &message) const;
     void begin(const QImage &image, OcrLanguageMode language, OcrCallback callback);
     void finish(OcrResult result);
-    // Starts the recogniser for the next band, or finishes when there is none left.
-    void startNextBand();
-    // Folds one band of results into the running total and moves on.
-    void collectBand(const QString &payload, const QString &diagnostic);
-    void reportFailure(int exitCode, bool timedOut, const QString &diagnostic);
     OcrCallback callback_;
     PreparedOcrImage prepared_;
-    QVector<QRect> bands_;
-    QVector<QString> bandPaths_;
-    QVector<OcrLine> lines_;
     QString preferred_, language_;
     OcrLanguageMode request_ = OcrLanguageMode::System;
-    int bandIndex_ = 0;
-    QProcess *process_ = nullptr;
-#ifdef Q_OS_APPLE
-    QFutureWatcher<VisionOutcome> *watcher_ = nullptr;
-    // Vision is synchronous and cannot be stopped by QFuture::cancel(). Keep
-    // its watcher until completion and run only the newest queued replacement.
+    QFutureWatcher<WinRtOcrOutcome> *watcher_ = nullptr;
     struct PendingRequest {
         QImage image;
         OcrLanguageMode language;
@@ -186,7 +163,5 @@ class OcrEngine final : public QObject {
     };
     std::optional<PendingRequest> pending_;
     bool watcherAbandoned_ = false;
-#endif
-    QTemporaryDir *scratch_ = nullptr;
 };
 } // namespace h2d

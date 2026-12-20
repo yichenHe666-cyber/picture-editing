@@ -116,7 +116,6 @@ class ScrollControllerTests final : public QObject {
         QVERIFY(temporary_->isValid());
         AppSettings settings;
         settings.confirmBeforeDiscard = false;
-        settings.checkUpdatesOnStartup = false;
         owner_ = std::make_unique<Controller>(nullptr, settings, temporary_->filePath("settings.json"));
         owner_->shortcut_.stop();
         owner_->history_ = CaptureHistory(temporary_->filePath("history"));

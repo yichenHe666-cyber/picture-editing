@@ -36,7 +36,7 @@ QString formattedCommand(const QString &path) {
 
 #ifdef Q_OS_WIN
 constexpr wchar_t RunKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-constexpr wchar_t RunValue[] = L"EditHere";
+constexpr wchar_t RunValue[] = L"picture-editing";
 constexpr wchar_t StartupApprovedKey[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
 // lupdate resolves a bare tr() inside the class below to "h2d::WindowsRunValueStore", but the
@@ -177,9 +177,9 @@ QString windowsLaunchAtLoginNotice(const QString &command, const QString &execut
     else if (command.compare(formattedCommand(executablePath), Qt::CaseInsensitive) != 0)
         notices << QCoreApplication::translate("h2d", "开机自启项指向其他位置或使用旧的启动参数。保持勾选并保存，即可更新为当前程序。");
     if (approval == StartupApproval::Disabled)
-        notices << QCoreApplication::translate("h2d", "Windows 已禁用此启动项。请在 Windows 设置 → 应用 → 启动中启用 EditHere；仅在此处保存不会解除系统禁用。");
+        notices << QCoreApplication::translate("h2d", "Windows 已禁用此启动项。请在 Windows 设置 → 应用 → 启动中启用 picture-editing；仅在此处保存不会解除系统禁用。");
     else if (approval == StartupApproval::Unknown)
-        notices << QCoreApplication::translate("h2d", "无法确认 Windows 启动项的许可状态，请在 Windows 设置 → 应用 → 启动中检查 EditHere。");
+        notices << QCoreApplication::translate("h2d", "无法确认 Windows 启动项的许可状态，请在 Windows 设置 → 应用 → 启动中检查 picture-editing。");
     return notices.join('\n');
 }
 

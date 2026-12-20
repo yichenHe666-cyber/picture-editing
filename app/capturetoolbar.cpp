@@ -37,10 +37,10 @@ namespace {
 // The two panels and the bar are all drawn by hand rather than by the style of the
 // day, so that a light theme cannot turn the controls into dark shapes on a dark
 // face. The colours are written down once here.
-const QColor kFace(28, 30, 36, 240);
-const QColor kEdge(255, 255, 255, 40);
-const QColor kInk(0xe8, 0xe9, 0xee);
-const QColor kGlyph(0xd4, 0xd5, 0xdd);
+const QColor kFace(14, 24, 34, 238);
+const QColor kEdge(103, 232, 249, 68);
+const QColor kInk(0xeb, 0xf4, 0xf8);
+const QColor kGlyph(0xd0, 0xe4, 0xf0);
 
 class RoundedCropPopup final : public QWidget {
   public:
@@ -70,16 +70,16 @@ void setScrollGlyph(QPushButton *button, const QString &name) {
 
 QString panelStyleSheet() {
     return QStringLiteral(R"(
-QWidget { color: #e8e9ee; }
+QWidget { color: #ebf4f8; }
 QPushButton { background: transparent; border: none; }
 QPushButton[tab="true"] { padding: 5px 12px; border-radius: 7px; }
-QPushButton[tab="true"]:hover { background: rgba(255, 255, 255, 0.12); }
-QPushButton[tab="true"][chosen="true"] { background: rgba(255, 255, 255, 0.20); }
-QSlider::groove:horizontal { height: 4px; background: rgba(255, 255, 255, 0.18); border-radius: 2px; }
-QSlider::sub-page:horizontal { background: #d4d5dd; border-radius: 2px; }
+QPushButton[tab="true"]:hover { background: rgba(34, 211, 238, 0.16); }
+QPushButton[tab="true"][chosen="true"] { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #06b6d4, stop:1 #8b5cf6); color: #ffffff; }
+QSlider::groove:horizontal { height: 4px; background: rgba(148, 195, 218, 0.22); border-radius: 2px; }
+QSlider::sub-page:horizontal { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #22d3ee, stop:1 #8b5cf6); border-radius: 2px; }
 QSlider::handle:horizontal { width: 12px; height: 12px; margin: -5px 0; border-radius: 6px;
-    background: #f2f2f5; }
-QCheckBox { color: #c9cbd4; }
+    background: #ebf8ff; }
+QCheckBox { color: #c5dbe8; }
 )");
 }
 } // namespace
@@ -920,7 +920,7 @@ void ScrollCapturePreview::mouseReleaseEvent(QMouseEvent *event) {
 ScrollCaptureProgress::ScrollCaptureProgress(QWidget *parent)
     : QWidget(parent, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint) {
     setObjectName(QStringLiteral("scrollCaptureProgress"));
-    setWindowTitle(tr("EditHere · 长截图"));
+    setWindowTitle(tr("picture-editing · 长截图"));
     setAttribute(Qt::WA_ShowWithoutActivating);
     setAttribute(Qt::WA_TranslucentBackground);
     setAttribute(Qt::WA_AlwaysShowToolTips);

@@ -84,41 +84,6 @@ class SettingsTests : public QObject {
         widget.grab().save(QDir(folder).filePath(name));
     }
   private slots:
-    void updateSourcePreferencePersistsAndRejectsInvalidValues() {
-        QTemporaryDir directory;
-        const auto path = directory.filePath("settings.ini");
-        QCOMPARE(defaultSettings().updateSource, QString("auto"));
-        for (const auto &source : {"auto", "atomgit", "github", "gitee"}) {
-            auto settings = defaultSettings();
-            settings.updateSource = source;
-            QVERIFY(saveSettings(settings, nullptr, path));
-            QCOMPARE(loadSettings(path).updateSource, QString(source));
-            SettingsDialog dialog(loadSettings(path));
-            QCOMPARE(dialog.findChild<QComboBox *>("updateSource")->currentData().toString(), QString(source));
-            if (QString(source) == "atomgit" && !qEnvironmentVariableIsEmpty("H2D_TEST_ARTIFACTS")) {
-                dialog.showUpdates();
-                dialog.show();
-                QTest::qWait(30);
-                artifact(dialog, "saved-update-source.png");
-            }
-        }
-        QSettings malformed(path, QSettings::IniFormat);
-        malformed.setValue("updates/source", "https://untrusted.example");
-        malformed.sync();
-        QCOMPARE(loadSettings(path).updateSource, QString("auto"));
-        auto settings = defaultSettings();
-        settings.updateSource = "unknown";
-        QVERIFY(!validateSettings(settings).isEmpty());
-    }
-    void failedImmediateSourceSaveRestoresTheSelection() {
-        SettingsDialog dialog(defaultSettings());
-        dialog.setUpdateSourceHandler([](const QString &) { return QString("Cannot write test settings"); });
-        auto source = dialog.findChild<QComboBox *>("updateSource");
-        source->setCurrentIndex(source->findData("atomgit"));
-        QCOMPARE(source->currentData().toString(), QString("auto"));
-        QCOMPARE(dialog.settings().updateSource, QString("auto"));
-        QCOMPARE(dialog.findChild<QLabel *>("updateStatus")->text(), QString("Cannot write test settings"));
-    }
     void aiSettingsPersistNonSecretsAndIgnoreBrokenProfile() {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
@@ -923,7 +888,6 @@ class SettingsTests : public QObject {
         changed.includeRecognizedText = false;
         changed.includeWindowTitle = false;
         changed.confirmBeforeDiscard = false;
-        changed.checkUpdatesOnStartup = true;
         changed.defaultTool = 2;
         changed.toolbarActions = {"saveProject", "copyJson"};
         changed.shortcuts["capture"] = QKeySequence("Ctrl+Alt+9");
@@ -1169,13 +1133,6 @@ class SettingsTests : public QObject {
         dialog.findChild<QCheckBox *>("toolbar_fit")->setChecked(true);
         QCOMPARE(dialog.settings().toolbarActions, (QStringList{"copyJson", "capture", "fit"}));
         QVERIFY(validateSettings(dialog.settings()).isEmpty());
-        dialog.showUpdates();
-        QCOMPARE(tabs->currentWidget()->objectName(), QString("settingsAboutPage"));
-        // The update page carries the feedback group, so users who cannot update
-        // still have a way to report the problem.
-        auto feedback = dialog.findChild<QLabel *>("aboutFeedback");
-        QVERIFY(feedback);
-        QVERIFY(feedback->text().contains("1018416966"));
         // The note sits behind a button, so the page itself stays short and the
         // long text is only built when someone asks for it.
         auto noteButton = dialog.findChild<QPushButton *>("aboutNoteButton");
@@ -1183,38 +1140,6 @@ class SettingsTests : public QObject {
         QVERIFY(!dialog.findChild<QLabel *>("authorNoteText"));
         dialog.findChild<QPushButton *>("settingsReset")->click();
         QCOMPARE(dialog.settings().toolbarActions, defaultSettings().toolbarActions);
-    }
-    void authorNoteOpensWithAStarLink() {
-        SettingsDialog dialog(defaultSettings());
-        dialog.showUpdates();
-        dialog.show();
-        QCoreApplication::processEvents();
-        artifact(dialog, "settings-about-note.png");
-        auto opener = dialog.findChild<QPushButton *>("aboutNoteButton");
-        QVERIFY(opener);
-        opener->click();
-        auto note = dialog.findChild<QDialog *>("authorNoteDialog");
-        QVERIFY(note);
-        auto text = note->findChild<QLabel *>("authorNoteText");
-        QVERIFY(text && text->text().contains("印迹"));
-        QVERIFY(text->text().contains("GitHub"));
-        auto star = note->findChild<QPushButton *>("authorNoteStar");
-        QVERIFY(star && !star->text().isEmpty());
-        UrlRecorder recorder;
-        QDesktopServices::setUrlHandler("https", &recorder, "record");
-        star->click();
-        // Clear first so a failing comparison cannot leave the handler installed
-        // for later tests.
-        QDesktopServices::setUrlHandler("https", nullptr, nullptr);
-        QCOMPARE(recorder.url.toString(), QString(""));
-        QCoreApplication::processEvents();
-        artifact(*note, "settings-author-note.png");
-        applyTheme(ThemeMode::Dark);
-        QCoreApplication::processEvents();
-        artifact(*note, "settings-author-note-dark.png");
-        applyTheme(ThemeMode::Light);
-        QCoreApplication::processEvents();
-        note->close();
     }
     void failedWriteReportsError() {
         QTemporaryDir directory;
@@ -1230,7 +1155,6 @@ class SettingsTests : public QObject {
         original.launchAtLogin = true;
         original.fitImageOnOpen = false;
         original.embedOriginal = false;
-        original.checkUpdatesOnStartup = true;
         original.defaultTool = 1;
         original.toolbarActions = {"copyImage"};
         original.shortcuts["capture"] = QKeySequence("Ctrl+Alt+9");

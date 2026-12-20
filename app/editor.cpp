@@ -296,13 +296,22 @@ Editor::Editor(QWidget *parent) : QWidget(parent) {
     header->setContentsMargins(nativeControls ? 78 : 14, 0, 6, 0);
     titleRow_ = header;
     nativeControls_ = nativeControls;
+    auto brandIcon = new QLabel(bar);
+    brandIcon->setObjectName("brandIcon");
+    brandIcon->setFixedSize(20, 20);
+    brandIcon->setPixmap(QPixmap(QStringLiteral(":/brand/picture-editing-64.png"))
+                             .scaled(20, 20, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    header->addWidget(brandIcon);
+    header->addSpacing(7);
     auto brand = new RowLabel(bar);
     brand->setObjectName("brand");
     header->addWidget(brand);
     meta_ = new RowLabel({}, bar);
     meta_->setProperty("muted", true);
     meta_->setObjectName("captureContextLabel"); meta_->setTextFormat(Qt::PlainText);
-    meta_->setMaximumWidth(360); meta_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+    meta_->setFixedHeight(22);
+    meta_->setAlignment(Qt::AlignCenter);
+    meta_->setMaximumWidth(360); meta_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     header->addSpacing(10);
     header->addWidget(meta_);
     header->addStretch();
@@ -400,8 +409,11 @@ Editor::Editor(QWidget *parent) : QWidget(parent) {
     agentBanner_->hide();
     layout->addWidget(agentBanner_);
     auto content = new QHBoxLayout;
-    content->setSpacing(0);
-    content->setContentsMargins(0, 0, 0, 0);
+    content->setSpacing(14);
+    content->setContentsMargins(14, 12, 14, 14);
+    auto canvasColumn = new QVBoxLayout;
+    canvasColumn->setSpacing(10);
+    canvasColumn->setContentsMargins(0, 0, 0, 0);
     imageScroll_ = new ImageArea(shell);
     imageScroll_->setObjectName("imageWell");
     canvas_ = new Canvas;
@@ -412,38 +424,58 @@ Editor::Editor(QWidget *parent) : QWidget(parent) {
     videoPlayback_->videoWidget()->setParent(imageScroll_->viewport());
     videoPlayback_->videoWidget()->hide();
     canvas_->installEventFilter(this);
-    content->addWidget(imageScroll_, 1);
+    canvasColumn->addWidget(imageScroll_, 1);
+    content->addLayout(canvasColumn, 1);
     notesPanel_ = new QWidget(shell);
     notesPanel_->setObjectName("notesPanel");
-    notesPanel_->setFixedWidth(360);
+    notesPanel_->setAttribute(Qt::WA_StyledBackground, true);
+    notesPanel_->setFixedWidth(332);
     auto side = new QVBoxLayout(notesPanel_);
-    side->setContentsMargins(8, 8, 8, 6);
-    side->setSpacing(6);
-    noteCount_ = new QLabel(notesPanel_);
+    side->setContentsMargins(16, 16, 16, 16);
+    side->setSpacing(12);
+    auto notesHeaderBar = new QWidget(notesPanel_);
+    notesHeaderBar->setObjectName("notesHeaderBar");
+    auto noteHeader = new QHBoxLayout(notesHeaderBar);
+    noteHeader->setContentsMargins(0, 0, 0, 12);
+    noteHeader->setSpacing(9);
+    auto aiBadge = new QLabel(notesHeaderBar);
+    aiBadge->setObjectName("aiHeaderSparkle");
+    aiBadge->setAlignment(Qt::AlignCenter);
+    aiBadge->setFixedSize(30, 30);
+    aiBadge->setScaledContents(true);
+    aiBadge->setPixmap(QPixmap(":/brand/ai-badge.png"));
+    noteHeader->addWidget(aiBadge);
+    auto aiHeaderText = new QVBoxLayout;
+    aiHeaderText->setContentsMargins(0, 0, 0, 0);
+    aiHeaderText->setSpacing(2);
+    auto aiTitle = new QLabel(tr("AI 视觉反馈"), notesHeaderBar);
+    aiTitle->setObjectName("aiPanelTitle");
+    noteCount_ = new QLabel(notesHeaderBar);
     noteCount_->setObjectName("noteCount");
-    noteCount_->setProperty("sectionTitle", true);
-    auto noteHeader = new QHBoxLayout;
-    noteHeader->setContentsMargins(5, 0, 2, 0);
-    noteHeader->addWidget(noteCount_);
+    noteCount_->setProperty("muted", true);
+    aiHeaderText->addWidget(aiTitle);
+    aiHeaderText->addWidget(noteCount_);
+    noteHeader->addLayout(aiHeaderText);
     noteHeader->addStretch();
-    auto globalNote = iconButton("note-add", {}, notesPanel_);
+    auto globalNote = iconButton("note-add", {}, notesHeaderBar);
     globalNote->setObjectName("addGlobalNote");
-    globalNote->setFixedSize(28, 28);
+    globalNote->setFixedSize(30, 30);
     noteHeader->addWidget(globalNote);
     connect(globalNote, &QPushButton::clicked, this, &Editor::addGlobalNote);
-    side->addLayout(noteHeader);
+    side->addWidget(notesHeaderBar);
     notesScroll_ = new QScrollArea(notesPanel_);
     notesScroll_->setObjectName("notesScroll");
     notesScroll_->setWidgetResizable(true);
     noteContainer_ = new QWidget;
     noteContainer_->setObjectName("noteContainer");
     noteLayout_ = new QVBoxLayout(noteContainer_);
-    noteLayout_->setContentsMargins(0, 2, 0, 0);
-    noteLayout_->setSpacing(6);
+    noteLayout_->setContentsMargins(0, 4, 0, 0);
+    noteLayout_->setSpacing(8);
     noteLayout_->setAlignment(Qt::AlignTop);
     emptyNotes_ = mutedLabel({}, noteContainer_);
     emptyNotes_->setObjectName("emptyNotes");
     emptyNotes_->setWordWrap(true);
+    emptyNotes_->setAlignment(Qt::AlignCenter);
     emptyNotes_->hide();
     noteLayout_->addWidget(emptyNotes_);
     notesScroll_->setWidget(noteContainer_);
@@ -453,9 +485,38 @@ Editor::Editor(QWidget *parent) : QWidget(parent) {
     inspectorSeparator_->setFixedHeight(1);
     inspectorSeparator_->hide();
     side->addWidget(inspectorSeparator_);
+    auto aiFooter = new QWidget(notesPanel_);
+    aiFooter->setObjectName("notesFooter");
+    auto aiFooterLayout = new QVBoxLayout(aiFooter);
+    aiFooterLayout->setContentsMargins(0, 12, 0, 0);
+    aiFooterLayout->setSpacing(8);
+    auto primaryCopyBtn = textButton(tr("复制 AI 反馈与图片"), true, aiFooter);
+    primaryCopyBtn->setObjectName("panelPrimaryCopy");
+    primaryCopyBtn->setIcon(glyph("json-copy-file", Qt::white));
+    primaryCopyBtn->setIconSize(QSize(16, 16));
+    primaryCopyBtn->setFixedHeight(38);
+    connect(primaryCopyBtn, &QPushButton::clicked, this, &Editor::copyJson);
+    aiFooterLayout->addWidget(primaryCopyBtn);
+    auto secondaryRow = new QHBoxLayout;
+    secondaryRow->setContentsMargins(0, 0, 0, 0);
+    secondaryRow->setSpacing(8);
+    auto aiAnalyzeBtn = textButton(tr("AI 解析"), false, aiFooter);
+    aiAnalyzeBtn->setObjectName("panelAiAnalyze");
+    aiAnalyzeBtn->setIcon(glyph("notes"));
+    aiAnalyzeBtn->setFixedHeight(32);
+    connect(aiAnalyzeBtn, &QPushButton::clicked, this, &Editor::generateInstructions);
+    auto copyTextBtn = textButton(tr("复制 JSON"), false, aiFooter);
+    copyTextBtn->setObjectName("panelCopyText");
+    copyTextBtn->setIcon(glyph("json-copy-text"));
+    copyTextBtn->setFixedHeight(32);
+    connect(copyTextBtn, &QPushButton::clicked, this, &Editor::copyJsonText);
+    secondaryRow->addWidget(aiAnalyzeBtn, 1);
+    secondaryRow->addWidget(copyTextBtn, 1);
+    aiFooterLayout->addLayout(secondaryRow);
+    side->addWidget(aiFooter);
     detailsStack_ = new QStackedWidget(shell);
     detailsStack_->setObjectName("detailsStack");
-    detailsStack_->setFixedWidth(360);
+    detailsStack_->setFixedWidth(332);
     detailsStack_->addWidget(notesPanel_);
     content->addWidget(detailsStack_);
     wave_ = new ExplosionWave(imageScroll_->viewport());
@@ -550,34 +611,39 @@ Editor::Editor(QWidget *parent) : QWidget(parent) {
     hint_->setFixedHeight(26);
     hint_->setObjectName("editorHint");
     hint_->hide();
-    auto dock = new QHBoxLayout;
+    auto dockOuter = new QHBoxLayout;
+    dockOuter->setContentsMargins(0, 2, 0, 2);
+    dockOuter->setSpacing(0);
+    dockOuter->addStretch();
+    auto dockPill = new QFrame(shell);
+    dockPill->setObjectName("floatingDock");
+    auto dock = new QHBoxLayout(dockPill);
     dock_ = dock;
-    dock->setContentsMargins(12, 3, 12, 10);
+    dock->setContentsMargins(10, 6, 10, 6);
     dock->setSpacing(4);
-    dock->addStretch();
-    QStringList names{"smart", "point", "rect", "select"};
-    for (int i = 0; i < 4; i++) {
-        auto button = iconButton(names[i], {}, shell);
+    QStringList names{"smart", "point", "rect", "select", "hand"};
+    for (int i = 0; i < names.size(); i++) {
+        auto button = iconButton(names[i], {}, dockPill);
         button->setCheckable(true);
         button->setObjectName("mode_" + names[i]);
         modes_.append(button);
         dock->addWidget(button);
         connect(button, &QPushButton::clicked, this, [this, i] { setMode(static_cast<Canvas::Mode>(i)); });
     }
-    dock->addSpacing(10);
-    undo_ = iconButton("undo", {}, shell);
-    redo_ = iconButton("redo", {}, shell);
+    dock->addSpacing(8);
+    undo_ = iconButton("undo", {}, dockPill);
+    redo_ = iconButton("redo", {}, dockPill);
     dock->addWidget(undo_);
     dock->addWidget(redo_);
     connect(undo_, &QPushButton::clicked, this, &Editor::undo);
     connect(redo_, &QPushButton::clicked, this, &Editor::redo);
-    dock->addSpacing(10);
-    auto minus = iconButton("zoom-out", {}, shell), plus = iconButton("zoom-in", {}, shell);
+    dock->addSpacing(8);
+    auto minus = iconButton("zoom-out", {}, dockPill), plus = iconButton("zoom-in", {}, dockPill);
     minus->setObjectName("zoomOut");
     plus->setObjectName("zoomIn");
-    zoom_ = textButton("100%", false, shell);
+    zoom_ = textButton("100%", false, dockPill);
     zoom_->setObjectName("imageZoom");
-    zoom_->setFixedWidth(64);
+    zoom_->setFixedWidth(56);
     dock->addWidget(minus);
     dock->addWidget(zoom_);
     dock->addWidget(plus);
@@ -589,7 +655,7 @@ Editor::Editor(QWidget *parent) : QWidget(parent) {
         else
             fit();
     });
-    notesToggle_ = iconButton("notes", {}, shell);
+    notesToggle_ = iconButton("notes", {}, dockPill);
     notesToggle_->setCheckable(true);
     notesToggle_->setObjectName("collapseNotes");
     dock->addWidget(notesToggle_);
@@ -599,16 +665,16 @@ Editor::Editor(QWidget *parent) : QWidget(parent) {
             QTimer::singleShot(0, this, &Editor::fit);
         updateControls();
     });
-    auto separator = new QWidget(shell);
+    auto separator = new QWidget(dockPill);
     separator->setObjectName("toolbarSeparator");
-    separator->setFixedSize(1, 24);
-    dock->addSpacing(5);
+    separator->setFixedSize(1, 22);
+    dock->addSpacing(6);
     dock->addWidget(separator);
-    dock->addSpacing(5);
+    dock->addSpacing(6);
     for (const auto &definition : toolbarActionDefinitions()) {
         const QString icon = toolbarGlyph(definition.id);
         if (icon.isEmpty()) continue;
-        auto button = iconButton(icon, {}, shell);
+        auto button = iconButton(icon, {}, dockPill);
         button->setObjectName(definition.id);
         outputButtons_.insert(definition.id, button);
         dock->addWidget(button);
@@ -625,14 +691,13 @@ Editor::Editor(QWidget *parent) : QWidget(parent) {
         else if (definition.id == "fit") connect(button, &QPushButton::clicked, this, &Editor::fit);
         else if (definition.id == "copyImage") connect(button, &QPushButton::clicked, this, &Editor::copyImage);
     }
-    auto more = iconButton("more", {}, shell);
+    auto more = iconButton("more", {}, dockPill);
     more->setObjectName("moreActions");
     dock->addWidget(more);
     connect(more, &QPushButton::clicked, this, [this, more] { showContext(more->mapToGlobal(QPoint(0, 0))); });
-    dock->addStretch();
-    auto grip = new QSizeGrip(shell);
-    dock->addWidget(grip);
-    layout->addLayout(dock);
+    dockOuter->addWidget(dockPill);
+    dockOuter->addStretch();
+    canvasColumn->addLayout(dockOuter);
     connect(canvas_, &Canvas::editRequested, this, &Editor::editNote);
     connect(canvas_, &Canvas::hintChanged, hint_, &QLabel::setText);
     connect(canvas_, &Canvas::zoomRequested, this, [this](double value, QPointF anchor) {
@@ -710,7 +775,7 @@ Editor::Editor(QWidget *parent) : QWidget(parent) {
     retranslate();
 }
 void Editor::retranslate() {
-    const auto brandLabel = tr("EditHere · 改这里");
+    const auto brandLabel = tr("picture-editing");
     setWindowTitle(brandLabel);
     if (auto brand = findChild<QLabel *>("brand"))
         brand->setText(brandLabel);
@@ -842,8 +907,8 @@ void Editor::setShortcuts(const QMap<QString, QKeySequence> &bindings) {
     updateToolLabels();
 }
 void Editor::updateToolLabels() {
-    const QStringList ids{"smart", "point", "rectangle", "adjust"};
-    const QStringList labels{tr("智能选块"), tr("点标注"), tr("框选"), tr("调整批注")};
+    const QStringList ids{"smart", "point", "rectangle", "adjust", "hand"};
+    const QStringList labels{tr("智能选块"), tr("点标注"), tr("框选"), tr("调整批注"), tr("抓手工具（拖动画板）")};
     auto label = [this](const QString &id, const QString &name) {
         const auto shortcut = shortcuts_.value(id);
         const auto key = shortcut ? shortcut->key().toString(QKeySequence::NativeText) : QString();
@@ -1449,9 +1514,9 @@ void Editor::updateToolbar() {
                     : tr("复制 JSON 文本（默认不携带原图信息），适用于无法发送文件的 Agent。"))
                 : definition.label);
         button->setAccessibleName(definition.label);
-        const bool labelled = definition.id == "copyJson" || definition.id == "copyJsonText" || definition.id == "generateInstructions" ||
-                              definition.id == "exportJson" || (!compact && definition.id == "copyImage");
-        button->setProperty("tool", !labelled);
+        // Keep the floating canvas dock compact and icon-only; full AI CTAs live in the right AI panel footer.
+        const bool labelled = false;
+        button->setProperty("tool", true);
         button->setProperty("primary", definition.id == "copyJson");
         button->setText(labelled ? definition.label : QString());
         button->style()->unpolish(button);
@@ -1485,6 +1550,8 @@ void Editor::setMode(Canvas::Mode mode) {
         canvas_->setLayoutPreview(doc_.layout.has_value());
         canvas_->setFocus();
     }
+    if (imageScroll_ && imageScroll_->viewport())
+        imageScroll_->viewport()->setCursor(mode == Canvas::Hand ? Qt::OpenHandCursor : Qt::ArrowCursor);
     updateLayoutControls();
     updateControls();
 }
@@ -2140,8 +2207,9 @@ bool Editor::eventFilter(QObject *object, QEvent *event) {
         }
         if (event->type() == QEvent::MouseButtonPress) {
             const auto mouse = static_cast<QMouseEvent *>(event);
-            if (!canvas_->imageSize().isEmpty() && mouse->button() == Qt::MiddleButton &&
-                mouse->buttons() == Qt::MiddleButton) {
+            const bool middleStart = mouse->button() == Qt::MiddleButton && mouse->buttons() == Qt::MiddleButton;
+            const bool handStart = canvas_->mode() == Canvas::Hand && mouse->button() == Qt::LeftButton;
+            if (!canvas_->imageSize().isEmpty() && (middleStart || handStart)) {
                 viewportPanning_ = true;
                 viewportPanPosition_ = mouse->globalPosition().toPoint();
                 imageScroll_->viewport()->setCursor(Qt::ClosedHandCursor);
@@ -2151,8 +2219,10 @@ bool Editor::eventFilter(QObject *object, QEvent *event) {
             if (viewportPanning_) return true;
         } else if (event->type() == QEvent::MouseMove && viewportPanning_) {
             const auto mouse = static_cast<QMouseEvent *>(event);
-            if (!(mouse->buttons() & Qt::MiddleButton)) {
+            if (!(mouse->buttons() & (Qt::MiddleButton | Qt::LeftButton))) {
                 stopViewportPan();
+                if (canvas_->mode() == Canvas::Hand)
+                    imageScroll_->viewport()->setCursor(Qt::OpenHandCursor);
                 return false;
             }
             const auto position = mouse->globalPosition().toPoint();
@@ -2161,8 +2231,12 @@ bool Editor::eventFilter(QObject *object, QEvent *event) {
             event->accept();
             return true;
         } else if (event->type() == QEvent::MouseButtonRelease && viewportPanning_) {
-            if (static_cast<QMouseEvent *>(event)->button() == Qt::MiddleButton)
+            const auto btn = static_cast<QMouseEvent *>(event)->button();
+            if (btn == Qt::MiddleButton || btn == Qt::LeftButton) {
                 stopViewportPan();
+                if (canvas_->mode() == Canvas::Hand)
+                    imageScroll_->viewport()->setCursor(Qt::OpenHandCursor);
+            }
             event->accept();
             return true;
         } else if (event->type() == QEvent::Hide || event->type() == QEvent::FocusOut ||
@@ -2566,7 +2640,7 @@ void Editor::copyImage() {
 void Editor::showError(const QString &text) {
     diagnostics::write(diagnostics::Level::Error, "editor.operation", text,
         {{"media", video_ ? "video" : "image"}, {"width", doc_.image.width()}, {"height", doc_.image.height()}});
-    QMessageBox::warning(this, "EditHere", text);
+    QMessageBox::warning(this, "picture-editing", text);
 }
 bool Editor::saveProject() {
     finishNoteEdit();
@@ -2578,9 +2652,9 @@ bool Editor::saveProject() {
     // file-system root and the write failed (issue #39).
     const QString suggestion = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
                                    .filePath(tr("设计反馈.edithere"));
-    QString path = QFileDialog::getSaveFileName(this, tr("保存 EditHere 项目"),
+    QString path = QFileDialog::getSaveFileName(this, tr("保存 picture-editing 项目"),
                                                 projectPath_.isEmpty() ? suggestion : projectPath_,
-                                                tr("EditHere 项目 (*.edithere)"));
+                                                tr("picture-editing 项目 (*.edithere)"));
     if (path.isEmpty())
         return false;
     if (!path.endsWith(".edithere", Qt::CaseInsensitive))
@@ -2599,7 +2673,7 @@ bool Editor::saveProject() {
             diagnostics::write(diagnostics::Level::Warning, "project.file_association", associationError);
         diagnostics::write(diagnostics::Level::Info, "project.save", "Project saved",
                            {{"media", video_ ? "video" : "image"}, {"bytes", double(bytes.size())}});
-        toast(associationError.isEmpty() ? tr("项目已保存，可双击继续编辑") : tr("项目已保存，可从 EditHere 导入继续编辑"));
+        toast(associationError.isEmpty() ? tr("项目已保存，可双击继续编辑") : tr("项目已保存，可从 picture-editing 导入继续编辑"));
         return true;
     } catch (const std::exception &e) {
         showError(QString::fromUtf8(e.what()));
@@ -2654,9 +2728,16 @@ bool Editor::allowReplace() {
     finishNoteEdit();
     if (!doc_.dirty && (!imageSet_ || !imageSet_->dirty) && (!video_ || !video_->dirty))
         return true;
-    auto answer = QMessageBox::question(
-        this, tr("保留当前修改？"), tr("当前批注或布局修改尚未保存。是否先保存项目？"),
-        QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
+    QMessageBox box(this);
+    box.setWindowTitle(tr("保留当前修改？"));
+    box.setText(tr("当前批注或布局修改尚未保存。是否先保存项目？"));
+    box.setIcon(QMessageBox::Question);
+    box.setStandardButtons(QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel);
+    box.setDefaultButton(QMessageBox::Save);
+    if (auto *btn = box.button(QMessageBox::Save)) btn->setText(tr("保存"));
+    if (auto *btn = box.button(QMessageBox::Discard)) btn->setText(tr("不保存"));
+    if (auto *btn = box.button(QMessageBox::Cancel)) btn->setText(tr("取消"));
+    const auto answer = box.exec();
     if (answer == QMessageBox::Cancel)
         return false;
     return answer == QMessageBox::Discard || saveProject();
@@ -2734,6 +2815,9 @@ bool Editor::confirmDiscardOnClose() {
     box.setIcon(QMessageBox::Question);
     box.setStandardButtons(QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel);
     box.setDefaultButton(QMessageBox::Save);
+    if (auto *btn = box.button(QMessageBox::Save)) btn->setText(tr("保存"));
+    if (auto *btn = box.button(QMessageBox::Discard)) btn->setText(tr("不保存"));
+    if (auto *btn = box.button(QMessageBox::Cancel)) btn->setText(tr("取消"));
     auto *never = new QCheckBox(tr("不再提醒，可在设置中修改"), &box);
     box.setCheckBox(never);
     const auto answer = box.exec();

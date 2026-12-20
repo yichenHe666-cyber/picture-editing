@@ -60,7 +60,6 @@ class AgentCliTests : public QObject {
         settings.shortcuts["capture"] = {};
         settings.shortcuts["annotate"] = {};
         settings.captureOnStartup = false;
-        settings.checkUpdatesOnStartup = false;
         return settings;
     }
     static Editor *editorOf(Controller &controller) {
@@ -81,9 +80,9 @@ class AgentCliTests : public QObject {
     static QByteArray readFile(const QString &path) { QFile file(path); if (!file.open(QIODevice::ReadOnly)) return {}; return file.readAll(); }
     static QString cliExecutable() {
 #ifdef Q_OS_WIN
-        return QDir(QCoreApplication::applicationDirPath()).filePath("edithere-cli.exe");
+        return QDir(QCoreApplication::applicationDirPath()).filePath("picture-editing-cli.exe");
 #else
-        return QDir(QCoreApplication::applicationDirPath()).filePath("edithere-cli");
+        return QDir(QCoreApplication::applicationDirPath()).filePath("picture-editing-cli");
 #endif
     }
     static void addVideoPointNote(Editor &editor, QPoint point, const QString &comment) {
@@ -1069,9 +1068,9 @@ class AgentCliTests : public QObject {
         QTemporaryDir directory;
         const auto input = inputProject(directory), output = directory.filePath("result.json");
 #ifdef Q_OS_WIN
-        const auto executable = QDir(QCoreApplication::applicationDirPath()).filePath("edithere-cli.exe");
+        const auto executable = QDir(QCoreApplication::applicationDirPath()).filePath("picture-editing-cli.exe");
 #else
-        const auto executable = QDir(QCoreApplication::applicationDirPath()).filePath("edithere-cli");
+        const auto executable = QDir(QCoreApplication::applicationDirPath()).filePath("picture-editing-cli");
 #endif
         QProcess cli;
         cli.start(executable, {"export", input, "--output", output, "--no-image"});

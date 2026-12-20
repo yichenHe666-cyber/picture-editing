@@ -87,7 +87,7 @@ class I18nTests : public QObject {
 
         // "h2d::SettingsDialog": long-lived chrome rebuilt on QEvent::LanguageChange.
         SettingsDialog dialog(defaultSettings());
-        QCOMPARE(dialog.windowTitle(), QString("EditHere Settings"));
+        QCOMPARE(dialog.windowTitle(), QString("picture-editing Settings"));
         QCOMPARE(dialog.findChild<QPushButton *>("exportDiagnostics")->text(), QString("Export diagnostics…"));
 
         // Back to the source language: Simplified Chinese needs no application .qm at all.
@@ -99,7 +99,7 @@ class I18nTests : public QObject {
         // own, so installLanguage() sends QEvent::LanguageChange itself instead of relying on
         // the side effect of installing one.
         QTest::qWait(1);
-        QCOMPARE(dialog.windowTitle(), QString::fromUtf8("EditHere 设置"));
+        QCOMPARE(dialog.windowTitle(), QString::fromUtf8("picture-editing 设置"));
         QCOMPARE(dialog.findChild<QPushButton *>("exportDiagnostics")->text(), QString::fromUtf8("导出诊断日志…"));
     }
     void traditionalChineseReachesEveryContext() {
@@ -118,7 +118,7 @@ class I18nTests : public QObject {
         QCOMPARE(QCoreApplication::translate("h2d", "JSON 格式不正确"), QString::fromUtf8("JSON 格式不正確"));
         // "h2d::SettingsDialog": long-lived chrome, and the language list itself.
         SettingsDialog dialog(defaultSettings());
-        QCOMPARE(dialog.windowTitle(), QString::fromUtf8("EditHere 設定"));
+        QCOMPARE(dialog.windowTitle(), QString::fromUtf8("picture-editing 設定"));
         auto language = dialog.findChild<QComboBox *>("interfaceLanguage");
         QVERIFY(language);
         const auto traditional = language->findData(static_cast<int>(LanguageMode::TraditionalChinese));
@@ -130,7 +130,7 @@ class I18nTests : public QObject {
 
         QVERIFY(installLanguage(LanguageMode::SimplifiedChinese));
         QTest::qWait(1);
-        QCOMPARE(dialog.windowTitle(), QString::fromUtf8("EditHere 设置"));
+        QCOMPARE(dialog.windowTitle(), QString::fromUtf8("picture-editing 设置"));
     }
     void traditionalChinesePreferencePersists() {
         QTemporaryDir directory;

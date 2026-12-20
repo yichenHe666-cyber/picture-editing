@@ -5,6 +5,7 @@
 #include "autostart.h"
 #include "diagnostics.h"
 #include "i18n.h"
+#include "projectfiles.h"
 #include "ui.h"
 #include <QApplication>
 #include <QCoreApplication>
@@ -78,7 +79,7 @@ int main(int argc, char **argv) {
     app.setApplicationVersion(EDITHERE_VERSION);
     QString logError;
     if (!diagnostics::start({}, &logError))
-        std::fprintf(stderr, "EditHere diagnostics: %s\n", qPrintable(logError));
+        std::fprintf(stderr, "picture-editing diagnostics: %s\n", qPrintable(logError));
     struct LogLifetime {
         ~LogLifetime() { diagnostics::stop(); }
     } logLifetime;
@@ -90,9 +91,10 @@ int main(int argc, char **argv) {
     // QGuiApplication::windowIcon() to AppKit as NSApplication.applicationIconImage,
     // and the Dock draws that instead of the bundle icon.
     QIcon appIcon;
-    for (const int size : {16, 20, 24, 32, 48, 64, 128, 256, 512})
-        appIcon.addFile(QString(":/icons/edithere-%1.png").arg(size), QSize(size, size));
-    app.setWindowIcon(appIcon);
+    for (int size : {16, 24, 32, 64, 128, 256})
+        appIcon.addFile(QStringLiteral(":/brand/picture-editing-%1.png").arg(size), QSize(size, size));
+    appIcon.addFile(QStringLiteral(":/brand/picture-editing.png"), QSize(512, 512));
+    app.setWindowIcon(appIcon.isNull() ? QIcon(QStringLiteral(":/brand/picture-editing.svg")) : appIcon);
 #endif
     const auto startupSettings = loadSettings();
     applyTheme(startupSettings.theme);
@@ -101,7 +103,7 @@ int main(int argc, char **argv) {
     installLanguage(startupSettings.language);
     if (!QDir().mkpath(state)) {
         diagnostics::write(diagnostics::Level::Error, "startup.state_directory", "Unable to create application state directory");
-        QMessageBox::critical(nullptr, "EditHere", QCoreApplication::translate("h2d", "无法创建程序数据目录，请检查当前用户的目录权限。"));
+        QMessageBox::critical(nullptr, "picture-editing", QCoreApplication::translate("h2d", "无法创建程序数据目录，请检查当前用户的目录权限。"));
         return 2;
     }
     QLockFile lock(QDir(state).filePath("native.lock"));
@@ -179,7 +181,7 @@ int main(int argc, char **argv) {
         if (lock.error() != QLockFile::LockFailedError) {
             diagnostics::write(diagnostics::Level::Error, "startup.lock", "Unable to create application instance lock",
                                {{"lockError", int(lock.error())}});
-            QMessageBox::critical(nullptr, "EditHere", QCoreApplication::translate("h2d", "无法创建程序锁，请检查程序数据目录的权限。"));
+            QMessageBox::critical(nullptr, "picture-editing", QCoreApplication::translate("h2d", "无法创建程序锁，请检查程序数据目录的权限。"));
             return 2;
         }
         if ((background || wasLaunchedAtLogin()) && path.isEmpty())
@@ -188,7 +190,7 @@ int main(int argc, char **argv) {
         QByteArray token;
         if (const auto error = readIpcCredentials(token); !error.isEmpty()) {
             diagnostics::write(diagnostics::Level::Error, "startup.forward_auth", error);
-            QMessageBox::warning(nullptr, "EditHere", error);
+            QMessageBox::warning(nullptr, "picture-editing", error);
             return 2;
         }
         socket.connectToServer(serverName);
@@ -199,25 +201,28 @@ int main(int argc, char **argv) {
             }
         } else {
             diagnostics::write(diagnostics::Level::Error, "startup.forward", socket.errorString());
-            QMessageBox::warning(nullptr, "EditHere", QCoreApplication::translate("h2d", "无法连接正在运行的 EditHere，请退出后重试。"));
+            QMessageBox::warning(nullptr, "picture-editing", QCoreApplication::translate("h2d", "无法连接正在运行的 picture-editing，请退出后重试。"));
             return 2;
         }
         return 0;
     }
+    // Keep .edithere file icon and open handler synchronized with this picture-editing executable.
+    if (QString assocError; !registerProjectFileAssociation(&assocError) && !assocError.isEmpty())
+        diagnostics::write(diagnostics::Level::Warning, "startup.file_association", assocError);
     QByteArray ipcToken;
     const auto policyError = ipcServerPolicyError();
     const bool ipcEnabled = policyError.isEmpty();
     if (ipcEnabled) {
         if (const auto error = createIpcCredentials(ipcToken); !error.isEmpty()) {
             diagnostics::write(diagnostics::Level::Error, "startup.ipc_auth", error);
-            QMessageBox::critical(nullptr, "EditHere", error);
+            QMessageBox::critical(nullptr, "picture-editing", error);
             return 2;
         }
     } else {
         // A manually launched elevated GUI remains usable, without accepting
         // requests from less privileged processes of the same Windows account.
         diagnostics::write(diagnostics::Level::Warning, "startup.ipc_disabled", policyError);
-        QMessageBox::warning(nullptr, "EditHere", policyError);
+        QMessageBox::warning(nullptr, "picture-editing", policyError);
     }
     struct IpcLifetime {
         QByteArray token;
@@ -228,7 +233,7 @@ int main(int argc, char **argv) {
     server.setSocketOptions(QLocalServer::UserAccessOption);
     if (ipcEnabled && !server.listen(serverName)) {
         diagnostics::write(diagnostics::Level::Error, "startup.desktop_server", server.errorString());
-        QMessageBox::critical(nullptr, "EditHere", QCoreApplication::translate("h2d", "无法启动程序通信服务，请退出其他 EditHere 实例后重试。"));
+        QMessageBox::critical(nullptr, "picture-editing", QCoreApplication::translate("h2d", "无法启动程序通信服务，请退出其他 picture-editing 实例后重试。"));
         return 2;
     }
     Controller controller;

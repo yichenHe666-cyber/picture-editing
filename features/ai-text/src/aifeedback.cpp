@@ -269,7 +269,7 @@ void AiFeedbackClient::sendNext() {
     QNetworkRequest request(endpointOverride_.isEmpty() ? endpoint(connection_) : endpointOverride_);
     request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     request.setRawHeader("Accept", "application/json");
-    request.setRawHeader("User-Agent", "EditHere/" EDITHERE_VERSION);
+    request.setRawHeader("User-Agent", "picture-editing/" EDITHERE_VERSION);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     request.setTransferTimeout(connection_.timeoutSeconds * 1000);
     if (connection_.protocol == "anthropic-messages") { request.setRawHeader("x-api-key", key_.toUtf8()); request.setRawHeader("anthropic-version", "2023-06-01"); }
