@@ -72,7 +72,7 @@ public:
             dg.FillRectangle(&shade, 0, 0, bounds_.width(), bounds_.height());
         }
 
-        const wchar_t* className = L"EditHereLiteCaptureOverlay";
+        const wchar_t* className = L"PictureEditingCaptureOverlay";
         if (!registerClass(instance, className, nullptr, LoadCursorW(nullptr, IDC_CROSS))) {
             return nullptr;
         }

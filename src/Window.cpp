@@ -46,7 +46,7 @@ LRESULT Window::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
 
 void Window::onUnhandledException(const char* what) {
     const std::wstring message = L"操作失败：" + TextUtil::toWide(what ? what : "unknown error");
-    MessageBoxW(hwnd_, message.c_str(), L"EditHere Lite", MB_OK | MB_ICONWARNING);
+    MessageBoxW(hwnd_, message.c_str(), L"picture-editing", MB_OK | MB_ICONWARNING);
 }
 
 LRESULT CALLBACK Window::staticWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {

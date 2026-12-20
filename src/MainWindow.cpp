@@ -41,7 +41,7 @@ MainWindow::~MainWindow() {
 
 bool MainWindow::createMain(HINSTANCE instance, int cmdShow) {
     instance_ = instance;
-    const wchar_t* className = L"EditHereLiteMainWindow";
+    const wchar_t* className = L"PictureEditingMainWindow";
     if (!registerClass(instance, className, reinterpret_cast<HBRUSH>(COLOR_BTNFACE + 1),
                        LoadCursorW(nullptr, IDC_ARROW))) {
         return false;
@@ -58,7 +58,7 @@ bool MainWindow::createMain(HINSTANCE instance, int cmdShow) {
     const int initX = std::max(0, (screenW - initW) / 2);
     const int initY = std::max(0, (screenH - initH) / 2);
 
-    if (create(instance, className, L"EditHere Lite (C++ 原生图形版)",
+    if (create(instance, className, L"picture-editing (C++ 原生图形版)",
                WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, 0, initX, initY, initW, initH, nullptr, menuBar_) == nullptr) {
         return false;
     }
@@ -508,7 +508,7 @@ void MainWindow::updateTitleAndStatus() {
     if (doc_.isDirty()) {
         title += L" *";
     }
-    title += L" - EditHere Lite (C++)";
+    title += L" - picture-editing (C++)";
     SetWindowTextW(hwnd(), title.c_str());
 
     if (statusBar_ != nullptr) {
@@ -780,7 +780,7 @@ bool MainWindow::confirmDiscardChanges() {
     if (!doc_.isDirty()) {
         return true;
     }
-    const int res = MessageBoxW(hwnd(), L"当前批注尚未保存到项目文件，是否先保存？", L"EditHere Lite",
+    const int res = MessageBoxW(hwnd(), L"当前批注尚未保存到项目文件，是否先保存？", L"picture-editing",
                                 MB_YESNOCANCEL | MB_ICONQUESTION);
     if (res == IDCANCEL) {
         return false;
@@ -843,7 +843,7 @@ void MainWindow::cmdPasteImage() {
 
 void MainWindow::cmdOpenProject() {
     const std::wstring path =
-        FileDialog::openFile(hwnd(), L"打开项目文件", L"EditHere Lite 项目 (*.ehproj)\0*.ehproj\0所有文件 (*.*)\0*.*\0");
+        FileDialog::openFile(hwnd(), L"打开项目文件", L"picture-editing 项目 (*.ehproj)\0*.ehproj\0所有文件 (*.*)\0*.*\0");
     if (!path.empty()) {
         openProjectFile(path);
     }
@@ -857,7 +857,7 @@ bool MainWindow::cmdSaveProject(bool saveAs) {
     }
     std::wstring target = projectPath_;
     if (saveAs || target.empty()) {
-        target = FileDialog::saveFile(hwnd(), L"保存项目", L"EditHere Lite 项目 (*.ehproj)\0*.ehproj\0", L"ehproj",
+        target = FileDialog::saveFile(hwnd(), L"保存项目", L"picture-editing 项目 (*.ehproj)\0*.ehproj\0", L"ehproj",
                                       defaultStem(L"annotation") + L".ehproj");
         if (target.empty()) {
             return false;
@@ -906,7 +906,7 @@ void MainWindow::cmdCopyFeedbackJson() {
         showError(L"复制失败", L"无法定位系统临时目录");
         return;
     }
-    const std::wstring bundleDir = FileUtil::joinPath(tempRoot, L"EditHereLite\\clipboard");
+    const std::wstring bundleDir = FileUtil::joinPath(tempRoot, L"picture-editing\\clipboard");
     std::error_code ec;
     std::filesystem::create_directories(std::filesystem::path(bundleDir), ec);
     if (ec) {
@@ -1103,7 +1103,7 @@ void MainWindow::cmdShowStats() {
 
 void MainWindow::cmdShowUsage() {
     const wchar_t* text =
-        L"EditHere Lite (C++ 原生桌面版) 操作指南：\r\n\r\n"
+        L"picture-editing (C++ 原生桌面版) 操作指南：\r\n\r\n"
         L"1. 打开图片(Ctrl+O)、区域截图(Alt+Shift+2)、粘贴图片(Ctrl+V)、拖入图片（按住 Ctrl 拖入可作为贴图嵌入）。\r\n"
         L"2. 选择工具模式：\r\n"
         L"   [1] 选择：移动批注/贴图、8 向手柄缩放（Shift 等比缩放）、贴图顶部圆点旋转（Shift 按 15° 吸附）。\r\n"
@@ -1117,15 +1117,15 @@ void MainWindow::cmdShowUsage() {
 
 void MainWindow::cmdShowAbout() {
     const wchar_t* text =
-        L"EditHere Lite - C++ 面向对象图片批注与布局反馈工具\r\n\r\n"
+        L"picture-editing - C++ 面向对象图片批注与布局反馈工具\r\n\r\n"
         L"核心自研模块（C++20 / Win32 / GDI+）：\r\n"
         L"• 自定义 JSON 解析与序列化引擎 (JsonValue / JsonParser)\r\n"
         L"• 批注多态体系 (Annotation -> Point / Region / Global)\r\n"
         L"• 观察者接口与命令模式撤销栈 (DocumentObserver / CanvasListener / CommandHistory)\r\n"
         L"• 像素级智能选块检测器 (BlockDetector)\r\n"
         L"• 业务规则校验与扫描线覆盖率统计 (FeedbackValidator / AnnotationStatistics)\r\n"
-        L"• 兼容 EditHere feedback-minimal-4 协议导出";
-    MessageBoxW(hwnd(), text, L"关于 EditHere Lite", MB_OK | MB_ICONINFORMATION);
+        L"• 兼容 feedback-minimal-4 协议导出";
+    MessageBoxW(hwnd(), text, L"关于 picture-editing", MB_OK | MB_ICONINFORMATION);
 }
 
 void MainWindow::onCommand(WORD id, WORD notifyCode) {

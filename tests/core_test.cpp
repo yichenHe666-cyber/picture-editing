@@ -830,26 +830,26 @@ static void testP2Features() {
         CHECK(BlockDetector::mergeRects({}).isEmpty());
 
         // 3. CliRunner 脚本化接口
-        CHECK(CliRunner::isCliInvocation({L"EditHereLite.exe", L"--version"}));
-        CHECK(!CliRunner::isCliInvocation({L"EditHereLite.exe", L"demo.ehproj"}));
+        CHECK(CliRunner::isCliInvocation({L"picture-editing.exe", L"--version"}));
+        CHECK(!CliRunner::isCliInvocation({L"picture-editing.exe", L"demo.ehproj"}));
 
         std::ostringstream out, err;
-        CHECK(CliRunner::run({L"EditHereLite.exe", L"--help"}, out, err) == 0);
+        CHECK(CliRunner::run({L"picture-editing.exe", L"--help"}, out, err) == 0);
         CHECK(out.str().find("--export") != std::string::npos);
 
         out.str("");
         err.str("");
-        CHECK(CliRunner::run({L"EditHereLite.exe", L"--version"}, out, err) == 0);
+        CHECK(CliRunner::run({L"picture-editing.exe", L"--version"}, out, err) == 0);
         CHECK(out.str().find("feedback-minimal-4") != std::string::npos);
 
         out.str("");
         err.str("");
-        CHECK(CliRunner::run({L"EditHereLite.exe", L"--validate", projPath.wstring()}, out, err) == 0);
+        CHECK(CliRunner::run({L"picture-editing.exe", L"--validate", projPath.wstring()}, out, err) == 0);
         CHECK(JsonValue::parse(out.str()).get("valid").asBool());
 
         out.str("");
         err.str("");
-        CHECK(CliRunner::run({L"EditHereLite.exe", L"--stats", projPath.wstring()}, out, err) == 0);
+        CHECK(CliRunner::run({L"picture-editing.exe", L"--stats", projPath.wstring()}, out, err) == 0);
         const JsonValue cliStats = JsonValue::parse(out.str());
         CHECK(cliStats.get("arrows").asInt() == 1);
         CHECK(cliStats.get("brushes").asInt() == 1);
@@ -857,7 +857,7 @@ static void testP2Features() {
 
         out.str("");
         err.str("");
-        CHECK(CliRunner::run({L"EditHereLite.exe", L"--export", projPath.wstring()}, out, err) == 0);
+        CHECK(CliRunner::run({L"picture-editing.exe", L"--export", projPath.wstring()}, out, err) == 0);
         CHECK(JsonValue::parse(out.str()).get("schemaVersion").asString() == "feedback-minimal-4");
 
         const std::filesystem::path cliJsonOut = tmpRoot / L"cli_out" / L"result.feedback.json";
@@ -865,7 +865,7 @@ static void testP2Features() {
         std::filesystem::create_directories(cliJsonOut.parent_path(), ec);
         out.str("");
         err.str("");
-        CHECK(CliRunner::run({L"EditHereLite.exe", L"--export", projPath.wstring(), L"--out", cliJsonOut.wstring(),
+        CHECK(CliRunner::run({L"picture-editing.exe", L"--export", projPath.wstring(), L"--out", cliJsonOut.wstring(),
                               L"--preview", cliPreviewOut.wstring()},
                              out, err) == 0);
         CHECK(std::filesystem::exists(cliJsonOut));
@@ -878,12 +878,12 @@ static void testP2Features() {
         ser.saveToFile(doc2, img, badProj.wstring());
         out.str("");
         err.str("");
-        CHECK(CliRunner::run({L"EditHereLite.exe", L"--validate", badProj.wstring()}, out, err) == 2);
+        CHECK(CliRunner::run({L"picture-editing.exe", L"--validate", badProj.wstring()}, out, err) == 2);
         CHECK(!JsonValue::parse(out.str()).get("valid").asBool());
 
         out.str("");
         err.str("");
-        CHECK(CliRunner::run({L"EditHereLite.exe", L"--unknown"}, out, err) == 1);
+        CHECK(CliRunner::run({L"picture-editing.exe", L"--unknown"}, out, err) == 1);
     }
 
     std::filesystem::remove_all(tmpRoot, ec);
@@ -899,7 +899,7 @@ static void testOfficial014Sync() {
     }
 
     const std::filesystem::path tmpRoot =
-        std::filesystem::temp_directory_path() / L"EditHereLite_014_Test";
+        std::filesystem::temp_directory_path() / L"PictureEditing_014_Test";
     std::error_code ec;
     std::filesystem::remove_all(tmpRoot, ec);
     std::filesystem::create_directories(tmpRoot, ec);

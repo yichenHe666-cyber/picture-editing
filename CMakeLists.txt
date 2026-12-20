@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(EditHereLite LANGUAGES CXX)
+project(picture-editing LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,14 +28,14 @@ set(UI_SOURCES
     src/Window.cpp
 )
 
-add_executable(EditHereLite WIN32
+add_executable(picture-editing WIN32
     src/main.cpp
     ${CORE_SOURCES}
     ${UI_SOURCES}
 )
 
-target_compile_definitions(EditHereLite PRIVATE UNICODE _UNICODE NOMINMAX)
-target_link_libraries(EditHereLite PRIVATE
+target_compile_definitions(picture-editing PRIVATE UNICODE _UNICODE NOMINMAX)
+target_link_libraries(picture-editing PRIVATE
     gdiplus
     gdi32
     user32
@@ -46,10 +46,10 @@ target_link_libraries(EditHereLite PRIVATE
 )
 
 if (MINGW)
-    target_compile_options(EditHereLite PRIVATE -Wall -Wextra)
-    target_link_options(EditHereLite PRIVATE -static-libgcc -static-libstdc++)
+    target_compile_options(picture-editing PRIVATE -Wall -Wextra)
+    target_link_options(picture-editing PRIVATE -static-libgcc -static-libstdc++)
 elseif (MSVC)
-    target_compile_options(EditHereLite PRIVATE /W4 /utf-8)
+    target_compile_options(picture-editing PRIVATE /W4 /utf-8)
 endif()
 
 enable_testing()

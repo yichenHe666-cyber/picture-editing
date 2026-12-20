@@ -56,7 +56,7 @@ int main() {
         pumpMessages();
 
         // 找到子画布窗口
-        HWND canvasHwnd = FindWindowExW(win.hwnd(), nullptr, L"EditHereLiteCanvas", nullptr);
+        HWND canvasHwnd = FindWindowExW(win.hwnd(), nullptr, L"PictureEditingCanvas", nullptr);
         if (canvasHwnd == nullptr) {
             std::printf("CanvasView not found\n");
             Gdiplus::GdiplusShutdown(token);

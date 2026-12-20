@@ -28,7 +28,7 @@ void CanvasView::notifyStatus(const std::wstring& msg) const {
 }
 
 bool CanvasView::createChild(HINSTANCE instance, HWND parent) {
-    const wchar_t* className = L"EditHereLiteCanvas";
+    const wchar_t* className = L"PictureEditingCanvas";
     if (!registerClass(instance, className, nullptr, LoadCursorW(nullptr, IDC_ARROW))) {
         return false;
     }

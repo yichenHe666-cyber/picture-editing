@@ -103,16 +103,16 @@ public:
 
         GdiplusSession gdiplus;
         if (!gdiplus.ok()) {
-            MessageBoxW(nullptr, L"初始化 GDI+ 图形引擎失败。", L"EditHere Lite", MB_OK | MB_ICONERROR);
+            MessageBoxW(nullptr, L"初始化 GDI+ 图形引擎失败。", L"picture-editing", MB_OK | MB_ICONERROR);
             return 1;
         }
 
         if (!mainWindow_.createMain(instance, cmdShow)) {
-            MessageBoxW(nullptr, L"创建主窗口失败。", L"EditHere Lite", MB_OK | MB_ICONERROR);
+            MessageBoxW(nullptr, L"创建主窗口失败。", L"picture-editing", MB_OK | MB_ICONERROR);
             return 1;
         }
 
-        mainWindow_.enableSessionPersistence(FileUtil::joinPath(FileUtil::localAppDataDir(), L"EditHereLite"));
+        mainWindow_.enableSessionPersistence(FileUtil::joinPath(FileUtil::localAppDataDir(), L"picture-editing"));
         mainWindow_.enableGlobalHotKey();
         if (argList.size() >= 2) {
             openStartupFile(argList[1].c_str());
@@ -146,7 +146,7 @@ private:
             mainWindow_.openFileByPath(path);
         } catch (const std::exception& e) {
             const std::wstring msg = L"无法打开启动参数指定的文件：\r\n" + TextUtil::toWide(e.what());
-            MessageBoxW(mainWindow_.hwnd(), msg.c_str(), L"EditHere Lite", MB_OK | MB_ICONWARNING);
+            MessageBoxW(mainWindow_.hwnd(), msg.c_str(), L"picture-editing", MB_OK | MB_ICONWARNING);
         }
     }
 

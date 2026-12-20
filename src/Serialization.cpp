@@ -110,7 +110,7 @@ ProjectSerializer::LoadedProject ProjectSerializer::load(const std::string& json
                                                          const std::wstring& projectPath) const {
     const JsonValue root = JsonValue::parse(json);
     if (root.stringOr("format", "") != kFormat) {
-        throw JsonError("不是 EditHere Lite 项目文件");
+        throw JsonError("不是 picture-editing 项目文件");
     }
     const JsonValue& image = root.get("image");
     LoadedProject p;
@@ -187,7 +187,7 @@ JsonValue FeedbackExporter::build(const AnnotationDocument& doc, const std::wstr
     JsonValue root = JsonValue::object();
     root.set("schemaVersion", kSchemaVersion);
     JsonValue tool = JsonValue::object();
-    tool.set("name", "EditHere");
+    tool.set("name", "picture-editing");
     tool.set("version", kToolVersion);
     root.set("tool", tool);
     root.set("annotationSpace", "result");

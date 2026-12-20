@@ -12,7 +12,7 @@ class ImageResource;
 // 项目文件（.ehproj）：保存画布信息与全部批注，可完整还原编辑状态。
 class ProjectSerializer {
 public:
-    static constexpr const char* kFormat = "edithere-lite-project-1";
+    static constexpr const char* kFormat = "picture-editing-project-1";
 
     struct LoadedProject {
         SizeI canvas;
@@ -34,11 +34,11 @@ public:
     void apply(LoadedProject& project, AnnotationDocument& doc) const;
 };
 
-// 生成 EditHere feedback-minimal-4 格式的反馈 JSON，交给 AI 按意见修改界面。
+// 生成 feedback-minimal-4 格式的反馈 JSON，交给 AI 按意见修改界面。
 class FeedbackExporter {
 public:
     static constexpr const char* kSchemaVersion = "feedback-minimal-4";
-    static constexpr const char* kToolVersion = "lite-cpp-1.0";
+    static constexpr const char* kToolVersion = "cpp-1.0";
 
     struct ExportedBundle {
         std::wstring jsonPath;

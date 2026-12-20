@@ -26,13 +26,13 @@ void loadProjectForCli(const std::wstring& projPath, AnnotationDocument& doc, Im
 }
 
 void printUsage(std::ostream& out) {
-    out << "EditHereLite CLI\n"
+    out << "picture-editing CLI\n"
         << "用法:\n"
-        << "  EditHereLite.exe --export <project.ehproj> [--out <feedback.json>] [--preview <annotated.png>] [--force]\n"
-        << "  EditHereLite.exe --validate <project.ehproj>\n"
-        << "  EditHereLite.exe --stats <project.ehproj>\n"
-        << "  EditHereLite.exe --version | -v\n"
-        << "  EditHereLite.exe --help | -h\n";
+        << "  picture-editing.exe --export <project.ehproj> [--out <feedback.json>] [--preview <annotated.png>] [--force]\n"
+        << "  picture-editing.exe --validate <project.ehproj>\n"
+        << "  picture-editing.exe --stats <project.ehproj>\n"
+        << "  picture-editing.exe --version | -v\n"
+        << "  picture-editing.exe --help | -h\n";
 }
 
 }  // namespace
@@ -53,7 +53,7 @@ int CliRunner::run(const std::vector<std::wstring>& args, std::ostream& out, std
         return 0;
     }
     if (cmd == L"--version" || cmd == L"-v") {
-        out << "EditHereLite 1.0 (schema: " << FeedbackExporter::kSchemaVersion << ")\n";
+        out << "picture-editing 1.0 (schema: " << FeedbackExporter::kSchemaVersion << ")\n";
         return 0;
     }
 

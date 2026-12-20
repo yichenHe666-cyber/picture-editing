@@ -1,4 +1,4 @@
-// 图像坐标几何类型。所有批注坐标都使用整数图像像素（与 EditHere 反馈格式一致）。
+// 图像坐标几何类型。所有批注坐标都使用整数图像像素（与 feedback-minimal-4 反馈格式一致）。
 #pragma once
 
 #include <algorithm>
