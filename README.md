@@ -1,8 +1,6 @@
 # picture-editing
 
-本项目是基于 GitHub 原项目 **EditHere** 的 C++ / Qt6 源码衍生版本，已更名为 **picture-editing**，与原项目无隶属关系。
-
-已移除原项目的远程更新检查、更新源与更新地址。
+本项目是基于 GitHub 项目 **EditHere** 的 C++ 衍生版本，优化了原python实现版本
 
 ## 构建（CMake + Qt6）
 
